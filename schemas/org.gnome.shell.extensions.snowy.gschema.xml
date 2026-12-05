@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.snowy" path="/org/gnome/shell/extensions/snowy/">
+    <key name="snowing" type="b">
+      <default>true</default>
+      <summary>Whether snow is falling</summary>
+    </key>
+    <key name="intensity" type="s">
+      <choices>
+        <choice value="light"/>
+        <choice value="steady"/>
+        <choice value="flurry"/>
+      </choices>
+      <default>'light'</default>
+      <summary>How hard it snows</summary>
+    </key>
+    <key name="wind" type="d">
+      <range min="-1" max="1"/>
+      <default>0.1</default>
+      <summary>Wind, from -1 (blowing left) to 1 (blowing right)</summary>
+    </key>
+    <key name="snowmen" type="b">
+      <default>true</default>
+      <summary>Show the snowmen on the desktop</summary>
+    </key>
+  </schema>
+</schemalist>
