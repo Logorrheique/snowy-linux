@@ -1,5 +1,5 @@
 // Run: gjs -m tests/snowmath.test.js
-import {COL, limit, deposit, settle, take, resample, heightAt, outline} from '../snowmath.js';
+import {COL, limit, deposit, settle, shovel, take, resample, heightAt, outline} from '../snowmath.js';
 
 const sum = a => a.reduce((s, v) => s + v, 0);
 const check = (ok, what) => {
@@ -45,3 +45,16 @@ let thickest = 0;
 for (let k = 0; k < pts.length; k += 3)
     thickest = Math.max(thickest, pts[k + 2] - pts[k + 1]);
 check(thickest <= MAX + 1e-3 && thickest > MAX * 0.8, 'a full pile is drawn about as thick as its cap');
+
+const road = new Float32Array(50).fill(6);
+let total = sum(road);
+let off = shovel(road, 10, 14, 1, 0, MAX, 2 * MAX);
+check(off === 0 && road.slice(10, 15).every(h => h === 0) && road[15] > MAX && Math.abs(sum(road) - total) < 1e-3,
+    'the shovel clears its path and heaps the snow up ahead, higher than snow settles');
+settle(road, MAX, 2 * MAX);
+check(road[15] > MAX, 'settling lets a shovelled heap stand');
+shovel(road, 30, 32, -1, 4, MAX, 2 * MAX);
+check(road.slice(30, 33).every(h => h === 4) && road[29] > 6, 'the shovel leaves the snow below its tip');
+total = sum(road);
+off = shovel(road, 45, 49, 1, 0, MAX, 2 * MAX);
+check(off > 0 && Math.abs(sum(road) + off - total) < 1e-3, 'snow pushed past the end comes back to fall off');

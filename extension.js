@@ -1,5 +1,5 @@
 // Snowy for GNOME: snow falls over the desktop, settles on window tops and on the
-// desktop floor, can be swept with the pointer, and a few snowmen play on the desktop.
+// desktop floor, can be shovelled with the pointer, and a few snowmen play on the desktop.
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
@@ -16,7 +16,7 @@ import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import * as Config from './config.js';
-import {COL, deposit, heightAt, outline, resample, settle} from './snowmath.js';
+import {COL, deposit, heightAt, outline, resample, settle, shovel} from './snowmath.js';
 import {Snowmen} from './snowmen.js';
 
 // Every tunable lives in ~/.config/snowy.conf (see snowy.conf for what each one does).
@@ -29,7 +29,8 @@ class Pile {
     constructor(maxH, radius = 0) {
         this.maxH = maxH;
         this.radius = radius;   // corner radius of what it rests on: the snow drapes over it
-        this.base = maxH + 2;   // the flat line the snow rests on
+        this.cap = maxH * 2;    // a heap shovelled by the pointer may stand this deep
+        this.base = this.cap + 2;   // the flat line the snow rests on
         this.cols = new Float32Array(1);
         this.dirty = false;
         this.spill = [0, 0];
@@ -64,7 +65,7 @@ class Pile {
     flush() {
         if (!this.dirty)
             return;
-        const [l, r] = settle(this.cols, this.maxH);
+        const [l, r] = settle(this.cols, this.maxH, this.cap);
         this.spill[0] += l;
         this.spill[1] += r;
         this.dirty = false;
@@ -89,7 +90,7 @@ class Pile {
         const cr = area.get_context();
         const [w] = area.get_surface_size();
         if (this.cols.some(h => h > 0.2)) {
-            const pts = outline(this.cols, w, this.maxH, this.radius);
+            const pts = outline(this.cols, w, this.maxH, this.radius, this.cap);
             // a soft contact shadow so the snow reads on light headerbars too
             for (const [dy, a] of [[2.5, 0.08], [1.2, 0.16]]) {
                 this._trace(cr, pts, dy);
@@ -206,7 +207,7 @@ export default class SnowyExtension extends Extension {
         this._surf = [];
         this._t = 0;
         this._frame = 0;
-        this._px = this._py = 0;
+        this._px = 0;
 
         // Flakes fly above windows but under the top bar and dock; nothing here takes input.
         const ctx = global.stage.context.get_backend().get_cogl_context();
@@ -520,23 +521,25 @@ export default class SnowyExtension extends Extension {
         return true;
     }
 
-    // Turns a share of a pile into falling grains (shaken, closed or swept).
-    _knock(s, frac, from = 0, to = Infinity, vx = 0) {
+    // Turns a share of a pile into falling grains (shaken or closed).
+    _knock(s, frac) {
         const c = s.pile.cols;
-        for (let i = Math.max(0, from); i < Math.min(c.length, to); i++) {
+        for (let i = 0; i < c.length; i++) {
             const h = c[i] * frac;
             if (h < 0.3)
                 continue;
             // with every grain already in flight, the snow still goes, unseen
             this._spawn(s.x + (i + 0.5) * COL, s.y - c[i] + h - 3,
-                vx + (Math.random() - 0.5) * 70, -40 - Math.random() * (vx ? 140 : 60), h, s);
+                (Math.random() - 0.5) * 70, -40 - Math.random() * 60, h, s);
             c[i] -= h;
         }
         s.pile.dirty = true;
     }
 
-    _sweep(surf, px, py, vx, vy) {
-        if (Math.abs(vx) + Math.abs(vy) < 60)
+    // The pointer is a shovel: moved sideways through a drift from ox to px, it pushes the
+    // snow above its tip into a heap ahead of it, and what goes past the end falls off.
+    _shovel(surf, ox, px, py) {
+        if (px === ox)
             return;
         for (const s of surf) {
             if (px < s.x || px >= s.x + s.w)
@@ -544,8 +547,14 @@ export default class SnowyExtension extends Extension {
             if (py < s.y - heightAt(s.pile.cols, px - s.x) - 8)
                 continue;
             if (py <= s.y + 5 && !s.roof) {
-                const i = Math.floor((px - s.x) / COL);
-                this._knock(s, 1, i - 2, i + 3, vx * 0.4);
+                const i0 = Math.floor((ox - s.x) / COL), i1 = Math.floor((px - s.x) / COL), dir = Math.sign(px - ox);
+                const p = s.pile;
+                const off = shovel(p.cols, Math.min(i0, i1), Math.max(i0, i1), dir, Math.max(0, s.y - py), p.maxH, p.cap);
+                p.dirty = true;
+                for (let m = off; m > 0.3; m -= 3) {
+                    this._spawn(dir > 0 ? s.x + s.w - 2 : s.x + 2, s.y - 4 - Math.random() * 8,
+                        dir * (40 + Math.random() * 60), -30 - Math.random() * 50, Math.min(m, 3), s);
+                }
             }
             return;
         }
@@ -559,10 +568,9 @@ export default class SnowyExtension extends Extension {
         const surf = this._scan(dt);
 
         const [px, py] = global.get_pointer();
-        if (dt > 0)
-            this._sweep(surf, px, py, (px - this._px) / dt, (py - this._py) / dt);
+        if (dt > 0)  // not on the first frame, when _px is stale
+            this._shovel(surf, this._px, px, py);
         this._px = px;
-        this._py = py;
 
         // gentle gusts around the chosen wind
         const wind = (this._cfg.wind + 0.25 * Math.sin(this._t * 0.13) * Math.sin(this._t * 0.37 + 1)) * 70;

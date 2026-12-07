@@ -11,15 +11,22 @@ export function taper(edge) {
     return t * t * (3 - 2 * t);
 }
 
+// How deep snow may stand edge px from a pile's end: it thins out over the ends, and
+// away from them a shovelled heap may rise to cap.
+function room(edge, maxH, cap) {
+    const t = taper(edge);
+    return t < 1 ? maxH * t : cap;
+}
+
 // A column's height cap: the pile thins out at its ends, extra snow slides off.
-export function limit(i, n, maxH) {
-    return maxH * taper(Math.min(i + 0.5, n - i - 0.5) * COL);
+export function limit(i, n, maxH, cap = maxH) {
+    return room(Math.min(i + 0.5, n - i - 0.5) * COL, maxH, cap);
 }
 
 // The pile as drawn, sampled every ~2 px: [x, top, base] triples, y down from the flat
 // base line. The base follows window corners of radius r (0 for the floor), the
 // heights are smoothed so single deposits read as soft lumps, and the ends taper off.
-export function outline(cols, w, maxH, r = 0) {
+export function outline(cols, w, maxH, r = 0, cap = maxH) {
     const n = cols.length;
     const s = new Float32Array(n);
     for (let i = 0; i < n; i++)
@@ -39,7 +46,7 @@ export function outline(cols, w, maxH, r = 0) {
         // a slow fixed undulation, so even a full pile is not a flat slab
         const wave = 1 - 0.16 * (1 + Math.sin(x / 23) * Math.sin(x / 61 + 1)) / 2;
         out[3 * k] = x;
-        out[3 * k + 1] = base - Math.max(0, Math.min(h, maxH * taper(e - e0))) * wave;
+        out[3 * k + 1] = base - Math.max(0, Math.min(h, room(e - e0, maxH, cap))) * wave;
         out[3 * k + 2] = base;
     }
     return out;
@@ -70,7 +77,7 @@ export function deposit(cols, i, h, maxH) {
 
 // One relaxation pass toward the angle of repose. Snow pushed past the corners
 // slides off: returns [spilled off the left end, spilled off the right end].
-export function settle(cols, maxH, slope = 2) {
+export function settle(cols, maxH, cap = maxH, slope = 2) {
     const n = cols.length;
     for (let i = 0; i < n - 1; i++) {
         const d = cols[i] - cols[i + 1];
@@ -82,7 +89,7 @@ export function settle(cols, maxH, slope = 2) {
     }
     let left = 0, right = 0;
     for (let i = 0; i < n; i++) {
-        const over = cols[i] - limit(i, n, maxH);
+        const over = cols[i] - limit(i, n, maxH, cap);
         if (over <= 0)
             continue;
         cols[i] -= over;
@@ -92,6 +99,25 @@ export function settle(cols, maxH, slope = 2) {
             right += over;
     }
     return [left, right];
+}
+
+// The pointer as a shovel crossing columns [a, b] in direction dir (+1 right, -1 left):
+// the snow there above its tip, keep px up, is pushed ahead and heaps up to cap.
+// Returns what found no room before the pile's end, to fall off it.
+export function shovel(cols, a, b, dir, keep, maxH, cap) {
+    const n = cols.length;
+    let load = 0;
+    for (let i = Math.max(0, a); i <= Math.min(n - 1, b); i++) {
+        const h = Math.max(0, cols[i] - keep);
+        cols[i] -= h;
+        load += h;
+    }
+    for (let i = dir > 0 ? b + 1 : a - 1; load > 0 && i >= 0 && i < n; i += dir) {
+        const put = Math.max(0, Math.min(load, limit(i, n, maxH, cap) - cols[i]));
+        cols[i] += put;
+        load -= put;
+    }
+    return load;
 }
 
 // Removes the snow of columns [i0, i1] and returns how much was taken.

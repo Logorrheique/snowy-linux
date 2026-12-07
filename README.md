@@ -1,6 +1,6 @@
 # Snowy for Linux ❄️
 
-Snow for your GNOME desktop. Flakes drift over your screen and settle on top of your windows, your pointer brushes them off, and three snowmen have a snowball fight on your wallpaper.
+Snow for your GNOME desktop. Flakes drift over your screen and settle on top of your windows, your pointer shovels them aside, and three snowmen have a snowball fight on your wallpaper.
 
 ![Snow settling on a text editor window while the pointer sweeps it off, three snowmen on a snowy hill below](docs/demo.gif)
 
@@ -10,7 +10,7 @@ This extension is inspired by [**Snowy for Mac**](https://github.com/soloiaros/s
 
 - **Snow settles on windows.** Each window collects its own little drift along its top edge. It moves, minimizes and switches workspaces with the window, and shows up in the overview too.
 - **Snow piles up along the bottom.** One continuous drift lies on top of a bottom dock (or along the bottom of the screen), in front of the windows.
-- **Make a mess.** Brush a drift with the pointer and the snow puffs up and falls. Shake a window to knock its snow off. Close it and its snow drops onto whatever is below.
+- **Make a mess.** Drag the pointer sideways through a drift and it shovels the snow into a heap ahead of it; push the heap past the end of a window and it tumbles off. Shake a window to knock its snow off. Close it and its snow drops onto whatever is below.
 - **Snowmen.** On the wallpaper, behind your windows, three snowmen throw snowballs at each other, dodge, get hit and fall over.
 - **The snowflake in the top bar** turns the snow on or off and offers **Light**, **Steady** or **Flurry**, a **Wind** slider, the **Snowmen** switch and **Clear snow**.
 - **Everything else is in one file**, `~/.config/snowy.conf`: how many flakes, how deep the drifts get, the frame rate, the pointer's reach. Save it and the snow restarts with the new values.
