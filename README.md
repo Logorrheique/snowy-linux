@@ -4,7 +4,7 @@ Snow for your GNOME desktop. Flakes drift over your screen and settle on top of 
 
 ![Snow settling on a text editor window while the pointer sweeps it off, three snowmen on a snowy hill below](docs/demo.gif)
 
-An unofficial Linux take on [Snowy for Mac](https://github.com/soloiaros/snowy-mac), written from scratch as a GNOME Shell extension.
+This extension is inspired by [**Snowy for Mac**](https://github.com/soloiaros/snowy-mac) by Yaroslav Solovev ([soloiaros](https://github.com/soloiaros)). The idea of snow that settles on your windows and that you can push around with the pointer is his. Snowy for Linux brings it to GNOME, written from scratch as a GNOME Shell extension. If you have a Mac, go get the original.
 
 ## What it does
 
@@ -87,6 +87,8 @@ Known limits: sizes ignore HiDPI scaling, the snowmen and the bottom drift appea
 
 ## Credits
 
-Inspired by [Snowy for Mac](https://github.com/soloiaros/snowy-mac) by Yaroslav Solovev. This project is not affiliated with it and shares no code with it.
+Snowy for Linux would not exist without [Snowy for Mac](https://github.com/soloiaros/snowy-mac) by Yaroslav Solovev ([soloiaros](https://github.com/soloiaros)): the idea and the name come from his app. Thank you!
+
+This is an independent port, not affiliated with the original, and it shares no code with it.
 
 [MIT License](LICENSE)

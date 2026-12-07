@@ -1,7 +1,7 @@
 {
   "uuid": "snowy@logorrheique.github.com",
   "name": "Snowy",
-  "description": "Snow for your GNOME desktop. Flakes settle on your windows, the pointer sweeps them away, and three snowmen have a snowball fight on your wallpaper. An unofficial Linux take on Snowy for Mac.",
+  "description": "Snow for your GNOME desktop. Flakes settle on your windows, the pointer sweeps them away, and three snowmen have a snowball fight on your wallpaper. Inspired by Snowy for Mac by Yaroslav Solovev (soloiaros).",
   "shell-version": ["50"],
   "url": "https://github.com/Logorrheique/snowy-linux"
 }
