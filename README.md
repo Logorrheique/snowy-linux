@@ -9,15 +9,18 @@ An unofficial Linux take on [Snowy for Mac](https://github.com/soloiaros/snowy-m
 ## What it does
 
 - **Snow settles on windows.** Each window collects its own little drift along its top edge. It moves, minimizes and switches workspaces with the window, and shows up in the overview too.
+- **Snow piles up along the bottom.** One continuous drift lies on top of a bottom dock (or along the bottom of the screen), in front of the windows.
 - **Make a mess.** Brush a drift with the pointer and the snow puffs up and falls. Shake a window to knock its snow off. Close it and its snow drops onto whatever is below.
 - **Snowmen.** On the wallpaper, behind your windows, three snowmen throw snowballs at each other, dodge, get hit and fall over.
 - **The snowflake in the top bar** turns the snow on or off and offers **Light**, **Steady** or **Flurry**, a **Wind** slider, the **Snowmen** switch and **Clear snow**.
+- **Everything else is in one file**, `~/.config/snowy.conf`: how many flakes, how deep the drifts get, the frame rate, the pointer's reach. Save it and the snow restarts with the new values.
 
 ![Close-up of the three snowmen throwing snowballs](docs/snowmen.gif)
 
 ## Discreet and light
 
-- Nothing takes your clicks. Snow on a window sits above its title bar, never over its content. The snowmen and the bottom drift live on the wallpaper, behind every window.
+- Nothing takes your clicks. Snow on a window sits above its title bar, never over its content. The snowmen live on the wallpaper, behind every window.
+- The bottom drift is the one exception: it sits in front of the windows, so its peaks can cover the bottom edge of a window that reaches the dock. Lower `bottom` in `snowy.conf` (or set it to 0) to keep it out of the way. It hides in fullscreen and in the overview.
 - Snow stops in fullscreen, in the overview, when paused, and when *Reduce Animation* is on in Accessibility settings. When it is stopped, it costs nothing.
 - All the flakes are drawn by a single actor, at about 30 frames a second.
 
@@ -48,26 +51,36 @@ Press <kbd>Alt</kbd>+<kbd>F2</kbd>, type `lg`, press <kbd>Enter</kbd>. In the wi
 
 </details>
 
-To update, pull and run `./install.sh` again, then log out and back in. To remove it:
+The install touches only the extension's own folder, with no `sudo`, no system files and no GSettings schema. Its one other file is `~/.config/snowy.conf`, which the extension creates on its first start.
+
+To update, pull and run `./install.sh` again, then log out and back in. To remove it, and its settings file:
 
 ```sh
 gnome-extensions uninstall snowy@logorrheique.github.com
+rm ~/.config/snowy.conf
 ```
 
-## Settings from a script
+## Settings
 
-```sh
-S=~/.local/share/gnome-shell/extensions/snowy@logorrheique.github.com/schemas
-gsettings --schemadir $S set org.gnome.shell.extensions.snowy intensity flurry   # light, steady, flurry
-gsettings --schemadir $S set org.gnome.shell.extensions.snowy wind -0.5          # -1 (left) to 1 (right)
-gsettings --schemadir $S set org.gnome.shell.extensions.snowy snowmen false
-gsettings --schemadir $S set org.gnome.shell.extensions.snowy snowing false
+Open `~/.config/snowy.conf` in any text editor. Each setting is explained in the file:
+
+```ini
+[snowy]
+intensity=flurry
+# -1 (blowing left) to 1 (blowing right)
+wind=-0.5
+# deepest snow along the bottom, in px
+bottom=12
+snowmen=false
 ```
+
+A missing setting, or one that is not valid, falls back to its default, and numbers are kept within safe bounds. Delete the file to start over from the defaults.
 
 ## How it works
 
 - `extension.js`: the top-bar menu, the falling flakes and the drifts. Each window's drift is a child of the window's own actor, so it stacks, moves and animates with it at no extra cost.
 - `snowmath.js`: the drift profiles, with no GNOME imports. Run `gjs -m tests/snowmath.test.js` to check it.
+- `config.js` and `snowy.conf`: the settings file, its defaults and its bounds. Run `gjs -m tests/config.test.js` to check it.
 - `snowmen.js`: the snowmen. Each one is drawn once per pose with cairo and moves only through actor transforms.
 
 Known limits: sizes ignore HiDPI scaling, the snowmen and the bottom drift appear only on the primary monitor, and drifts restart after the screen is locked.

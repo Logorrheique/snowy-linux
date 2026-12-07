@@ -1,5 +1,5 @@
 // Run: gjs -m tests/snowmath.test.js
-import {COL, limit, deposit, settle, take, resample, heightAt} from '../snowmath.js';
+import {COL, limit, deposit, settle, take, resample, heightAt, outline} from '../snowmath.js';
 
 const sum = a => a.reduce((s, v) => s + v, 0);
 const check = (ok, what) => {
@@ -34,3 +34,14 @@ check(s[0] === 1 && s[4] === 3 && s[2] === 2, 'resample keeps the profile shape'
 
 const got = take(cols, 20, 30);
 check(got > 0 && cols.slice(20, 31).every(h => h === 0), 'sweeping empties the swept columns');
+
+const full = new Float32Array(50).fill(MAX);
+const pts = outline(full, 50 * COL, MAX, 12);
+const last = pts.length - 3;
+check(Math.abs(pts[1] - pts[2]) < 1e-3 && Math.abs(pts[last + 1] - pts[last + 2]) < 1e-3, 'drawn piles end in a point, not a cut-off wall');
+check(pts[2] > 0 && pts[last + 2] > 0 && pts[3 * Math.floor(pts.length / 6) + 2] === 0,
+    'the base drapes down over rounded corners and stays flat in between');
+let thickest = 0;
+for (let k = 0; k < pts.length; k += 3)
+    thickest = Math.max(thickest, pts[k + 2] - pts[k + 1]);
+check(thickest <= MAX + 1e-3 && thickest > MAX * 0.8, 'a full pile is drawn about as thick as its cap');

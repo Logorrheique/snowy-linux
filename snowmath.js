@@ -2,11 +2,47 @@
 // A pile is a Float32Array of column heights in px, one column per COL px of width.
 
 export const COL = 6;
+export const TAPER = 28;   // px over which a pile thins out to nothing at each end
+const WRAP = 1.2;          // radians of a rounded window corner the snow still clings to
 
-// A column's height cap: the pile thins out over rounded window corners.
+// 0 at a pile's end, easing up to 1 over TAPER px, so piles end in a thin point.
+export function taper(edge) {
+    const t = Math.min(1, Math.max(0, edge) / TAPER);
+    return t * t * (3 - 2 * t);
+}
+
+// A column's height cap: the pile thins out at its ends, extra snow slides off.
 export function limit(i, n, maxH) {
-    const edge = Math.min(i + 0.5, n - i - 0.5) * COL;
-    return maxH * Math.min(1, Math.sqrt(Math.max(edge, 0) / 20));
+    return maxH * taper(Math.min(i + 0.5, n - i - 0.5) * COL);
+}
+
+// The pile as drawn, sampled every ~2 px: [x, top, base] triples, y down from the flat
+// base line. The base follows window corners of radius r (0 for the floor), the
+// heights are smoothed so single deposits read as soft lumps, and the ends taper off.
+export function outline(cols, w, maxH, r = 0) {
+    const n = cols.length;
+    const s = new Float32Array(n);
+    for (let i = 0; i < n; i++)
+        s[i] = (cols[Math.max(0, i - 1)] + 2 * cols[i] + cols[Math.min(n - 1, i + 1)]) / 4;
+    const e0 = r * (1 - Math.sin(WRAP));
+    const steps = Math.max(2, Math.ceil((w - 2 * e0) / 2));
+    const out = new Float32Array(3 * (steps + 1));
+    for (let k = 0; k <= steps; k++) {
+        const x = e0 + (w - 2 * e0) * k / steps;
+        const e = Math.min(x, w - x);
+        const base = e < r ? r - Math.sqrt(r * r - (r - e) * (r - e)) : 0;
+        // Catmull-Rom through the column centres
+        const u = x / COL - 0.5, i = Math.floor(u), f = u - i;
+        const p = j => s[Math.min(n - 1, Math.max(0, i + j))];
+        const h = p(0) + 0.5 * f * (p(1) - p(-1) + f * (2 * p(-1) - 5 * p(0) + 4 * p(1) - p(2) +
+            f * (3 * (p(0) - p(1)) + p(2) - p(-1))));
+        // a slow fixed undulation, so even a full pile is not a flat slab
+        const wave = 1 - 0.16 * (1 + Math.sin(x / 23) * Math.sin(x / 61 + 1)) / 2;
+        out[3 * k] = x;
+        out[3 * k + 1] = base - Math.max(0, Math.min(h, maxH * taper(e - e0))) * wave;
+        out[3 * k + 2] = base;
+    }
+    return out;
 }
 
 export function heightAt(cols, x) {

@@ -2,6 +2,7 @@
 // desktop floor, can be swept with the pointer, and a few snowmen play on the desktop.
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
@@ -14,28 +15,25 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {COL, deposit, heightAt, resample, settle} from './snowmath.js';
+import * as Config from './config.js';
+import {COL, deposit, heightAt, outline, resample, settle} from './snowmath.js';
 import {Snowmen} from './snowmen.js';
 
-const FLAKES = {light: 45, steady: 100, flurry: 200};
-const CAP_MAX = 16;     // px of snow a window top can hold
-const FLOOR_MAX = 26;   // px of snow along the bottom of the desktop
-const LOOSE_MAX = 80;   // swept or shaken-off grains in flight at once
-const SHAKE = 2400;     // px/s: moving a window faster than this knocks snow off
-const PUSH_R = 80;      // px: flakes swirl away from the pointer within this radius
+// Every tunable lives in ~/.config/snowy.conf (see snowy.conf for what each one does).
 const TYPES = new Set([Meta.WindowType.NORMAL, Meta.WindowType.DIALOG,
     Meta.WindowType.MODAL_DIALOG, Meta.WindowType.UTILITY]);
 // shortcut: sizes are logical px and ignore HiDPI scale factors; multiply by
 // St.ThemeContext scale_factor if someone reports tiny snow on a 2x screen.
 
 class Pile {
-    constructor(maxH) {
+    constructor(maxH, radius = 0) {
         this.maxH = maxH;
-        this.base = maxH + 2;   // the line the snow rests on, 4 px above the actor bottom
+        this.radius = radius;   // corner radius of what it rests on: the snow drapes over it
+        this.base = maxH + 2;   // the flat line the snow rests on
         this.cols = new Float32Array(1);
         this.dirty = false;
         this.spill = [0, 0];
-        this.actor = new St.DrawingArea({height: maxH + 6});
+        this.actor = new St.DrawingArea({height: this.base + radius + 4});
         this.actor.connect('repaint', a => this._paint(a));
     }
 
@@ -73,25 +71,17 @@ class Pile {
         this.actor.queue_repaint();
     }
 
-    _trace(cr, w, base, closed = true) {
-        const c = this.cols, n = c.length;
-        let cx = 0, cy = base - c[0];
-        if (closed)
-            cr.moveTo(0, base);
-        cr.lineTo(cx, cy);
-        for (let i = 1; i < n; i++) {
-            // quadratic smoothing through column midpoints, written as cubic curves
-            const qx = (i - 0.5) * COL, qy = base - c[i - 1];
-            const ex = i * COL, ey = base - (c[i - 1] + c[i]) / 2;
-            cr.curveTo(cx + (qx - cx) * 2 / 3, cy + (qy - cy) * 2 / 3,
-                ex + (qx - ex) * 2 / 3, ey + (qy - ey) * 2 / 3, ex, ey);
-            cx = ex;
-            cy = ey;
-        }
-        cr.lineTo(w, base - c[n - 1]);
-        if (!closed)
+    // Along the top of the snow, then back along its base unless open. A shadow pass
+    // (dy > 0) is shifted down by at most a third of the snow's depth, so it fades out
+    // where the pile thins.
+    _trace(cr, pts, dy, open = false) {
+        const d = k => Math.min(dy, (pts[k + 2] - pts[k + 1]) / 3);
+        for (let k = 0; k < pts.length; k += 3)
+            cr.lineTo(pts[k], this.base + pts[k + 1] + d(k));
+        if (open)
             return;
-        cr.lineTo(w, base);
+        for (let k = pts.length - 3; k >= 0; k -= 3)
+            cr.lineTo(pts[k], this.base + pts[k + 2] + d(k));
         cr.closePath();
     }
 
@@ -99,20 +89,21 @@ class Pile {
         const cr = area.get_context();
         const [w] = area.get_surface_size();
         if (this.cols.some(h => h > 0.2)) {
+            const pts = outline(this.cols, w, this.maxH, this.radius);
             // a soft contact shadow so the snow reads on light headerbars too
             for (const [dy, a] of [[2.5, 0.08], [1.2, 0.16]]) {
-                this._trace(cr, w, this.base + dy);
+                this._trace(cr, pts, dy);
                 cr.setSourceRGBA(0.1, 0.16, 0.32, a);
                 cr.fill();
             }
-            this._trace(cr, w, this.base);
+            this._trace(cr, pts, 0);
             const g = new Cairo.LinearGradient(0, this.base - this.maxH, 0, this.base);
             g.addColorStopRGB(0, 1, 1, 1);
             g.addColorStopRGB(1, 0.84, 0.89, 0.96);
             cr.setSource(g);
             cr.fill();
             // a faint outline along the top so white snow still reads on a white headerbar
-            this._trace(cr, w, this.base, false);
+            this._trace(cr, pts, 0, true);
             cr.setSourceRGBA(0.45, 0.53, 0.7, 0.45);
             cr.setLineWidth(0.8);
             cr.stroke();
@@ -203,7 +194,13 @@ const CRYSTAL = (x, y, r) => {
 
 export default class SnowyExtension extends Extension {
     enable() {
-        this._settings = this.getSettings();
+        this._confPath = GLib.build_filenamev([GLib.get_user_config_dir(), 'snowy.conf']);
+        const shipped = this.dir.get_child('snowy.conf'), conf = Gio.File.new_for_path(this._confPath);
+        if (!conf.query_exists(null))
+            shipped.copy(conf, Gio.FileCopyFlags.NONE, null, null);
+        this._defaults = Config.load(shipped.get_path());
+        this._kf = Config.load(this._confPath);
+        this._cfg = Config.parse(this._defaults, this._kf);
         this._sigs = [];
         this._piles = new Map();
         this._surf = [];
@@ -220,27 +217,31 @@ export default class SnowyExtension extends Extension {
         this._timeline.connect('new-frame', () => {
             // every update costs the shell a repaint; ~30 fps is smooth for snow and halves that cost
             const now = GLib.get_monotonic_time() / 1e6;
-            if (!this._last || now - this._last > 1 / 32)
+            // +2 of slack so frame jitter does not drop every other frame at a matching rate
+            if (!this._last || now - this._last > 1 / (this._cfg.fps + 2))
                 this._tick(now);
         });
         // at logout the shell tears the stage down without calling disable()
         this._layer.connect('destroy', () => this._timeline?.stop());
 
-        // The floor drift and the snowmen live on the wallpaper, behind every window.
+        // The snowmen live on the wallpaper, behind every window.
         this._ground = Main.layoutManager._backgroundGroup;
-        this._floor = new Pile(FLOOR_MAX);
+        // One drift along the bottom of the work area, so on top of a bottom dock: above the
+        // windows, under the dock, the top bar and the overview.
+        this._floor = new Pile(this._cfg.bottom);
         this._floor.dust(10);
-        this._ground.add_child(this._floor.actor);
+        Main.layoutManager.uiGroup.insert_child_above(this._floor.actor, this._layer);
         this._floorSurf = {pile: this._floor, x: 0, y: 0, w: 0, h: 1e5, roof: false};
         this._roof = 0;
 
-        this._loose = Array.from({length: LOOSE_MAX}, () => ({
-            on: false, loose: true, pipe: this._pipes.near, size: 6,
+        this._loose = Array.from({length: this._cfg.loose}, () => ({
+            on: false, loose: true, from: null, pipe: this._pipes.near, size: 6,
             x: 0, y: 0, vx: 0, vy: 0, mass: 0, depth: 0.3, sway: 0, freq: 0, phase: 0, spin: 0, angle: 0,
         }));
 
         this._buildIndicator();
-        this._connect(this._settings, 'changed', (_s, key) => this._apply(key));
+        this._monitor = conf.monitor_file(Gio.FileMonitorFlags.NONE, null);
+        this._connect(this._monitor, 'changed', () => this._later('_reloadId', 300, () => this._reload()));
         this._connect(St.Settings.get(), 'notify::enable-animations', () => this._update());
         this._connect(global.display, 'in-fullscreen-changed', () => this._update());
         this._connect(global.display, 'workareas-changed', () => this._layoutGround());
@@ -256,6 +257,14 @@ export default class SnowyExtension extends Extension {
     }
 
     disable() {
+        if (this._saveId) {
+            GLib.source_remove(this._saveId);
+            this._save();
+        }
+        if (this._reloadId)
+            GLib.source_remove(this._reloadId);
+        this._saveId = this._reloadId = 0;
+        this._monitor.cancel();
         this._timeline.stop();
         for (const [obj, id] of this._sigs)
             obj.disconnect(id);
@@ -266,44 +275,80 @@ export default class SnowyExtension extends Extension {
         this._layer.destroy();
         this._indicator.destroy();
         this._timeline = this._layer = this._floor = this._snowmen = this._indicator = null;
-        this._piles = this._flakes = this._loose = this._surf = this._sigs = this._settings = this._pipes = null;
+        this._piles = this._flakes = this._loose = this._surf = this._sigs = this._pipes = null;
+        this._monitor = this._kf = this._defaults = this._cfg = null;
     }
 
     _connect(obj, signal, fn) {
         this._sigs.push([obj, obj.connect(signal, fn)]);
     }
 
+    // Runs fn once, ms after the last call for this slot.
+    _later(slot, ms, fn) {
+        if (this[slot])
+            GLib.source_remove(this[slot]);
+        this[slot] = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+            this[slot] = 0;
+            fn();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // A change from the menu: applied now, written to the file once the pointer settles.
+    _set(key, value) {
+        this._cfg[key] = value;
+        this._kf.set_value(Config.GROUP, key, String(value));
+        this._later('_saveId', 500, () => this._save());
+        this._apply(key);
+    }
+
+    _save() {
+        this._kf.save_to_file(this._confPath);
+    }
+
+    // The file changed on disk: start over with its values. Our own saves change nothing.
+    _reload() {
+        if (this._saveId)
+            return;  // our pending save rewrites the file anyway
+        this._kf = Config.load(this._confPath);
+        const cfg = Config.parse(this._defaults, this._kf);
+        if (Object.keys(cfg).some(k => cfg[k] !== this._cfg[k])) {
+            this.disable();
+            this.enable();
+        }
+    }
+
     _buildIndicator() {
-        const s = this._settings;
+        const c = this._cfg;
         this._indicator = new PanelMenu.Button(0.5, this.metadata.name, false);
         this._indicator.add_child(new St.Icon({icon_name: 'weather-snow-symbolic', style_class: 'system-status-icon'}));
         const menu = this._indicator.menu;
 
-        this._snowItem = new PopupMenu.PopupSwitchMenuItem('Let it snow', s.get_boolean('snowing'));
-        this._snowItem.connect('toggled', (_i, on) => s.set_boolean('snowing', on));
+        this._snowItem = new PopupMenu.PopupSwitchMenuItem('Let it snow', c.snowing);
+        this._snowItem.connect('toggled', (_i, on) => this._set('snowing', on));
         menu.addMenuItem(this._snowItem);
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         this._levels = {};
         for (const [key, label] of [['light', 'Light'], ['steady', 'Steady'], ['flurry', 'Flurry']]) {
             const item = new PopupMenu.PopupMenuItem(label);
-            item.connect('activate', () => s.set_string('intensity', key));
+            item.connect('activate', () => this._set('intensity', key));
             menu.addMenuItem(item);
             this._levels[key] = item;
         }
 
         const wind = new PopupMenu.PopupBaseMenuItem({activate: false});
         wind.add_child(new St.Label({text: 'Wind', y_align: Clutter.ActorAlign.CENTER}));
-        this._wind = new Slider.Slider((s.get_double('wind') + 1) / 2);
+        this._wind = new Slider.Slider((c.wind + 1) / 2);
         this._wind.x_expand = true;
         this._wind.accessible_name = 'Wind';
-        this._wind.connect('notify::value', () => s.set_double('wind', this._wind.value * 2 - 1));
+        this._wind.connect('notify::value', () => this._set('wind', Math.round(this._wind.value * 200 - 100) / 100));
         wind.add_child(this._wind);
         menu.addMenuItem(wind);
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
-        this._menItem = new PopupMenu.PopupSwitchMenuItem('Snowmen', s.get_boolean('snowmen'));
-        this._menItem.connect('toggled', (_i, on) => s.set_boolean('snowmen', on));
+        this._menItem = new PopupMenu.PopupSwitchMenuItem('Snowmen', c.snowmen);
+        this._menItem.connect('toggled', (_i, on) => this._set('snowmen', on));
         menu.addMenuItem(this._menItem);
         menu.addAction('Clear snow', () => {
             for (const p of [this._floor, ...[...this._piles.values()].map(v => v.pile)]) {
@@ -316,24 +361,23 @@ export default class SnowyExtension extends Extension {
     }
 
     _apply(key) {
-        const s = this._settings;
+        const c = this._cfg;
         if (key === 'intensity') {
-            const level = s.get_string('intensity');
             for (const [k, item] of Object.entries(this._levels))
-                item.setOrnament(k === level ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
-            this._makeFlakes(FLAKES[level] ?? FLAKES.light);
+                item.setOrnament(k === c.intensity ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+            this._makeFlakes(c[c.intensity]);
         } else if (key === 'snowmen') {
-            this._menItem.setToggleState(s.get_boolean('snowmen'));
+            this._menItem.setToggleState(c.snowmen);
             this._snowmen?.destroy();
-            this._snowmen = s.get_boolean('snowmen') ? new Snowmen(this._ground) : null;
+            this._snowmen = c.snowmen ? new Snowmen(this._ground) : null;
             this._layoutGround();
         } else if (key === 'snowing') {
-            this._snowItem.setToggleState(s.get_boolean('snowing'));
+            this._snowItem.setToggleState(c.snowing);
             this._update();
         } else if (key === 'wind') {
-            this._windValue = s.get_double('wind');
-            if (Math.abs(this._wind.value - (s.get_double('wind') + 1) / 2) > 1e-3)
-                this._wind.value = (s.get_double('wind') + 1) / 2;
+            // the slider stores whole hundredths: leave it alone unless the value really moved
+            if (Math.abs(this._wind.value - (c.wind + 1) / 2) > 0.01)
+                this._wind.value = (c.wind + 1) / 2;
         }
     }
 
@@ -369,17 +413,18 @@ export default class SnowyExtension extends Extension {
         Object.assign(this._floorSurf, {x: wa.x, y: bottom, w: wa.width});
         this._floor.setWidth(wa.width);
         this._floor.actor.set_position(wa.x, bottom - this._floor.base);
-        // a monitor change rebuilds the wallpaper actors on top of ours
-        this._ground.set_child_above_sibling(this._floor.actor, null);
         if (this._snowmen) {
             this._snowmen.place(wa.x + 24, bottom);
+            // a monitor change rebuilds the wallpaper actors on top of ours
             this._ground.set_child_above_sibling(this._snowmen.actor, null);
         }
     }
 
     _update() {
-        const run = this._settings.get_boolean('snowing') && St.Settings.get().enable_animations &&
-            !Main.overview.visible && !Main.layoutManager.primaryMonitor?.inFullscreen;
+        // the bottom drift sits over the windows: keep it out of the overview and fullscreen
+        const shown = !Main.overview.visible && !Main.layoutManager.primaryMonitor?.inFullscreen;
+        const run = shown && this._cfg.snowing && St.Settings.get().enable_animations;
+        this._floor.actor.visible = shown;
         this._layer.visible = run;
         if (run && !this._timeline.is_playing()) {
             this._last = null;
@@ -392,7 +437,7 @@ export default class SnowyExtension extends Extension {
     // The pile on window w rides along as a child of its actor, so it moves,
     // stacks, minimizes and animates with the window for free.
     _attach(w, actor) {
-        const pile = new Pile(CAP_MAX);
+        const pile = new Pile(this._cfg.window, this._cfg.corner);
         pile.dust(7);
         const s = {pile, x: 0, y: 0, w: 0, h: 0, lx: null, ly: null};
         actor.add_child(pile.actor);
@@ -438,7 +483,7 @@ export default class SnowyExtension extends Extension {
                 continue;
             const r = w.get_frame_rect();
             const s = this._piles.get(w) ?? this._attach(w, a);
-            if (s.lx !== null && dt > 0 && Math.hypot(r.x - s.lx, r.y - s.ly) / dt > SHAKE)
+            if (s.lx !== null && dt > 0 && Math.hypot(r.x - s.lx, r.y - s.ly) / dt > this._cfg.shake)
                 this._knock(s, 0.15);
             s.roof = r.y <= this._roof + 2;
             s.lx = s.x = r.x;
@@ -451,9 +496,9 @@ export default class SnowyExtension extends Extension {
         return out;
     }
 
-    _hit(surf, x, y0, y1) {
+    _hit(surf, x, y0, y1, from) {
         for (const s of surf) {
-            if (x < s.x || x >= s.x + s.w)
+            if (s === from || x < s.x || x >= s.x + s.w)
                 continue;
             const top = s.y - heightAt(s.pile.cols, x - s.x);
             if (y1 < top)
@@ -466,11 +511,12 @@ export default class SnowyExtension extends Extension {
         return null;
     }
 
-    _spawn(x, y, vx, vy, mass) {
+    // A grain never lands back on the pile it came from: swept snow falls off.
+    _spawn(x, y, vx, vy, mass, from) {
         const f = this._loose.find(l => !l.on);
         if (!f)
             return false;
-        Object.assign(f, {on: true, x, y, vx, vy, mass});
+        Object.assign(f, {on: true, x, y, vx, vy, mass, from});
         return true;
     }
 
@@ -481,9 +527,9 @@ export default class SnowyExtension extends Extension {
             const h = c[i] * frac;
             if (h < 0.3)
                 continue;
-            if (!this._spawn(s.x + (i + 0.5) * COL, s.y - c[i] + h - 3,
-                vx + (Math.random() - 0.5) * 70, -40 - Math.random() * (vx ? 140 : 60), h))
-                break;
+            // with every grain already in flight, the snow still goes, unseen
+            this._spawn(s.x + (i + 0.5) * COL, s.y - c[i] + h - 3,
+                vx + (Math.random() - 0.5) * 70, -40 - Math.random() * (vx ? 140 : 60), h, s);
             c[i] -= h;
         }
         s.pile.dirty = true;
@@ -519,7 +565,7 @@ export default class SnowyExtension extends Extension {
         this._py = py;
 
         // gentle gusts around the chosen wind
-        const wind = (this._windValue + 0.25 * Math.sin(this._t * 0.13) * Math.sin(this._t * 0.37 + 1)) * 70;
+        const wind = (this._cfg.wind + 0.25 * Math.sin(this._t * 0.13) * Math.sin(this._t * 0.37 + 1)) * 70;
         for (const f of this._flakes)
             this._move(f, dt, wind, surf, px, py, W, H);
         for (const f of this._loose) {
@@ -535,7 +581,7 @@ export default class SnowyExtension extends Extension {
                         continue;
                     const pos = side ? s.x + s.w - 2 : s.x + 2;
                     if (s !== this._floorSurf)
-                        this._spawn(pos, s.y - 4, side ? 30 : -30, -20, s.pile.spill[side]);
+                        this._spawn(pos, s.y - 4, side ? 30 : -30, -20, s.pile.spill[side], s);
                     s.pile.spill[side] = 0;
                 }
             }
@@ -546,9 +592,9 @@ export default class SnowyExtension extends Extension {
 
     _move(f, dt, wind, surf, px, py, W, H) {
         const y0 = f.y;
-        const dx = f.x - px, dy = f.y - py, d2 = dx * dx + dy * dy;
-        if (d2 < PUSH_R * PUSH_R && d2 > 1) {
-            const d = Math.sqrt(d2), k = (1 - d / PUSH_R) * 1500 * dt / d;
+        const dx = f.x - px, dy = f.y - py, d2 = dx * dx + dy * dy, R = this._cfg.pointer;
+        if (d2 < R * R && d2 > 1) {
+            const d = Math.sqrt(d2), k = (1 - d / R) * 1500 * dt / d;
             f.vx += dx * k;
             f.vy += dy * k;
         }
@@ -560,7 +606,7 @@ export default class SnowyExtension extends Extension {
         f.x += (wind * f.depth + Math.sin(this._t * f.freq + f.phase) * f.sway + f.vx) * dt;
         f.y += (f.loose ? f.vy : f.speed + f.vy) * dt;
 
-        let s = f.y > y0 ? this._hit(surf, f.x, y0, f.y) : null;
+        let s = f.y > y0 ? this._hit(surf, f.x, y0, f.y, f.from) : null;
         if (s && !f.loose && Math.random() > f.stick)
             s = null;
         if (s)

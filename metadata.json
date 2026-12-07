@@ -3,6 +3,5 @@
   "name": "Snowy",
   "description": "Snow for your GNOME desktop. Flakes settle on your windows, the pointer sweeps them away, and three snowmen have a snowball fight on your wallpaper. An unofficial Linux take on Snowy for Mac.",
   "shell-version": ["50"],
-  "settings-schema": "org.gnome.shell.extensions.snowy",
   "url": "https://github.com/Logorrheique/snowy-linux"
 }
