@@ -1,8 +1,8 @@
 # Snowy for Linux ❄️
 
-Snow for your GNOME desktop. Flakes drift over your screen and settle on top of your windows, your pointer shovels them aside, and three snowmen have a snowball fight on your wallpaper.
+Snow for your GNOME desktop. Flakes drift over your screen and settle on top of your windows, you clear them by hand or with a shovel, and three snowmen have a snowball fight in the drift along your dock.
 
-![Snow settling on a text editor and a terminal on a moonlit desktop: the pointer shovels the editor's snow off the end of its title bar, a shaken terminal loses its snow, three snowmen play below](docs/demo.gif)
+![Snow settling on a text editor and a terminal in front of snowy mountains: the pointer pushes the editor's snow off by hand and it falls in clumps onto the snowmen's hill, then the shovel scrapes the terminal clean](docs/demo.gif)
 
 <p align="center">
   <a href="https://snowy-linux.vercel.app"><b>Website</b></a> ·
@@ -16,28 +16,28 @@ This extension is inspired by [**Snowy for Mac**](https://github.com/soloiaros/s
 
 - **Snow settles on windows.** Each window collects its own little drift along its top edge. It moves, minimizes and switches workspaces with the window, and shows up in the overview too.
 - **Snow piles up along the bottom.** One continuous drift lies on top of a bottom dock (or along the bottom of the screen), behind your windows: a window that reaches the dock hides it, so a maximized terminal keeps its tmux status line in full view.
-- **Make a mess.** Drag the pointer sideways through a drift and it shovels the snow into a heap ahead of it; push the heap past the end of a window and it tumbles off. Shake a window to knock its snow off. Close it and its snow drops onto whatever is below.
-- **Snowmen.** On the wallpaper, behind your windows, three snowmen throw snowballs at each other, dodge, get hit and fall over.
-- **The snowflake in the top bar** turns the snow on or off and offers **Light**, **Steady** or **Flurry**, a **Wind** slider, the **Snowmen** switch and **Clear snow**.
+- **Clear it by hand or with a shovel.** By hand, drag the pointer sideways through a drift: it skims the snow above its tip into a heap ahead of it. Pick the shovel in the menu and it scrapes a wide path down to the title bar. Push the heap past the end of a window and it falls off in clumps. Shake a window to knock its snow off; close it and its snow drops onto whatever is below.
+- **Snowmen.** On the wallpaper, behind your windows, three snowmen stand in the drift along the dock and throw snowballs at each other, dodge, get hit and fall over. Their hill is part of the drift: the snow that falls their way piles up around them.
+- **The snowflake in the top bar** turns the snow on or off and offers **Light**, **Steady** or **Flurry**, a **Wind** slider, **Clear by hand** or **Clear with a shovel**, the **Snowmen** switch and **Clear snow**.
 - **Everything else is in one file**, `~/.config/snowy.conf`: how many flakes, how deep the drifts get, the frame rate, the pointer's reach. Save it and the snow restarts with the new values.
 
 ## In pictures
 
-[![A moonlit GNOME desktop with snow on a text editor and a terminal, and a play button: watch the 15-second video](docs/video.jpg)](https://snowy-linux.vercel.app/demo.mp4)
+[![A GNOME desktop in front of snowy mountains, with snow on a text editor and a terminal, and a play button: watch the 15-second video](docs/video.jpg)](https://snowy-linux.vercel.app/demo.mp4)
 
-*Fifteen seconds of snow: it settles, the pointer shovels a title bar clean, a shaken terminal loses its snow. [Play the video](https://snowy-linux.vercel.app/demo.mp4), or see it on [the website](https://snowy-linux.vercel.app), where you can shovel snow right on the page.*
+*Fifteen seconds of snow: by hand, the pointer pushes the editor's snow off its title bar, and it falls in clumps onto the snowmen's hill; then the shovel, picked in the menu, scrapes the terminal clean. [Play the video](https://snowy-linux.vercel.app/demo.mp4), or see it on [the website](https://snowy-linux.vercel.app), where you can clear snow right on the page.*
 
-![The pointer pushing the snow on a text editor's title bar into a heap at the end, about to tumble off](docs/titlebar.png)
+![The pointer, by hand, pushing the top of the snow on a text editor's title bar into a heap ahead of it, leaving a thin layer behind](docs/titlebar.png)
 
-*Your pointer is a shovel: sweep it along a title bar and the snow heaps up ahead of it, then tumbles off the end.*
+*By hand: the pointer skims the snow above its tip into a heap and leaves a thin layer behind. The shovel takes it all, over a wider path.*
 
-![The bottom of the screen: snowmen on a snowy hill, the drift along the dock passing behind a terminal whose tmux status line stays visible](docs/bottom.png)
+![The bottom of the screen: three snowmen standing in the drift along the dock, which passes behind a terminal whose tmux status line stays visible](docs/bottom.png)
 
-*The drift along the dock lies behind your windows: a terminal that reaches the dock keeps its tmux status line in full view.*
+*The snowmen stand in the drift along the dock. The drift lies behind your windows: a terminal that reaches the dock keeps its tmux status line in full view.*
 
-![Close-up of the three snowmen throwing snowballs](docs/snowmen.gif)
+![Close-up of the three snowmen standing in the drift, throwing snowballs](docs/snowmen.gif)
 
-*Three snowmen, one feud, on your wallpaper.*
+*Three snowmen, one feud, knee-deep in snow.*
 
 ## Discreet and light
 
@@ -83,9 +83,9 @@ rm ~/.config/snowy.conf
 
 ## Settings
 
-<img src="docs/menu.png" align="right" width="300" alt="The snowflake menu in the top bar: Let it snow, Light, Steady, Flurry, a Wind slider, the Snowmen switch and Clear snow">
+<img src="docs/menu.png" align="right" width="300" alt="The snowflake menu in the top bar: Let it snow, Light, Steady, Flurry, a Wind slider, Clear by hand, Clear with a shovel, the Snowmen switch and Clear snow">
 
-The snowflake in the top bar holds the everyday switches: snow on or off, how hard it snows, the wind, the snowmen, and a button to clear every drift.
+The snowflake in the top bar holds the everyday switches: snow on or off, how hard it snows, the wind, hand or shovel, the snowmen, and a button to clear every drift.
 
 For everything else, open `~/.config/snowy.conf` in any text editor. Each setting is explained in the file:
 
@@ -96,10 +96,20 @@ intensity=flurry
 wind=-0.5
 # deepest snow along the bottom, in px
 bottom=12
+# what the pointer clears snow with: hand or shovel
+tool=shovel
 snowmen=false
 ```
 
 A missing setting, or one that is not valid, falls back to its default, and numbers are kept within safe bounds. Delete the file to start over from the defaults.
+
+<br clear="right">
+
+## Wallpaper
+
+<img src="docs/wallpaper.jpg" align="right" width="320" alt="Snowy mountains under a starry night sky, above a sea of clouds and a dark pine forest">
+
+The snowy mountains from the website, ready for your desktop: a dark sky where every flake shows, and a pine forest for the snowmen to stand in front of. [Download it](https://snowy-linux.vercel.app/snowy-night-mountains.png) (PNG, 1672 × 941), then in GNOME open **Settings**, **Appearance**, **Add Picture**.
 
 <br clear="right">
 
@@ -108,8 +118,8 @@ A missing setting, or one that is not valid, falls back to its default, and numb
 - `extension.js`: the top-bar menu, the falling flakes and the drifts. Each window's drift is a child of the window's own actor, so it stacks, moves and animates with it at no extra cost.
 - `snowmath.js`: the drift profiles, with no GNOME imports. Run `gjs -m tests/snowmath.test.js` to check it.
 - `config.js` and `snowy.conf`: the settings file, its defaults and its bounds. Run `gjs -m tests/config.test.js` to check it.
-- `snowmen.js`: the snowmen. Each one is drawn once per pose with cairo and moves only through actor transforms.
-- `docs/`: the website at [snowy-linux.vercel.app](https://snowy-linux.vercel.app), with its video and images. Vercel publishes it on every push to `dev`.
+- `snowmen.js`: the snowmen. Each one is drawn once per pose with cairo and moves only through actor transforms. Their hill is drawn by the bottom drift, as a bump under its snow.
+- `docs/`: the website at [snowy-linux.vercel.app](https://snowy-linux.vercel.app), with its video, images and wallpaper. Vercel publishes it on every push to `dev`.
 
 Known limits: sizes ignore HiDPI scaling, the snowmen and the bottom drift appear only on the primary monitor, and drifts restart after the screen is locked.
 
