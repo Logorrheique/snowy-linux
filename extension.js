@@ -551,14 +551,17 @@ export default class SnowyExtension extends Extension {
         const f = this._loose.find(l => !l.on);
         if (!f)
             return false;
-        Object.assign(f, {on: true, x, y, vx, vy, mass, from, size: Math.min(26, 4 + 3.5 * Math.sqrt(mass))});
+        const size = Math.min(26, 4 + 3.5 * Math.sqrt(mass));
+        // small bits ride the wind, big chunks drop through it
+        Object.assign(f, {on: true, x, y, vx, vy, mass, from, size, depth: Math.min(1, 6 / size)});
         return true;
     }
 
-    // Snow falling off the end of a pile comes down in clumps, not in single grains.
+    // Snow falling off the end of a pile comes down in bits of every size: mostly small
+    // ones, now and then a big chunk.
     _clumps(x, y, mass, dir, from) {
         for (let m = mass; m > 0.3;) {
-            const k = Math.min(m, 10 + Math.random() * 12);
+            const k = Math.min(m, 0.6 + 20 * Math.random() ** 3);
             this._spawn(x - dir * Math.random() * 14, y - Math.random() * 8,
                 dir * (20 + Math.random() * 90), -10 - Math.random() * 80, k, from);
             m -= k;
@@ -660,9 +663,11 @@ export default class SnowyExtension extends Extension {
             f.vx += dx * k;
             f.vy += dy * k;
         }
-        f.vx -= f.vx * 2.5 * dt;
+        // air drag: a loose bit falls no faster than about 20 times its size per second
+        const drag = f.loose ? 30 / f.size : 2.5;
+        f.vx -= f.vx * drag * dt;
         if (f.loose)
-            f.vy += 600 * dt;
+            f.vy += (600 - f.vy * drag) * dt;
         else
             f.vy -= f.vy * 3 * dt;
         f.x += (wind * f.depth + Math.sin(this._t * f.freq + f.phase) * f.sway + f.vx) * dt;
@@ -671,8 +676,15 @@ export default class SnowyExtension extends Extension {
         let s = f.y > y0 ? this._hit(surf, f.x, y0, f.y, f.from) : null;
         if (s && !f.loose && Math.random() > f.stick)
             s = null;
-        if (s)
+        if (s && f.loose && f.mass > 3) {
+            // a big chunk bursts on impact: most of it stays, a few bits splash out
+            const bits = 2 + Math.floor(Math.random() * 3), top = s.y - s.pile.floorAt(f.x - s.x) - heightAt(s.pile.cols, f.x - s.x);
+            s.pile.add(f.x - s.x, f.mass * 0.6);
+            for (let i = 0; i < bits; i++)
+                this._spawn(f.x, top - 2, (Math.random() - 0.5) * 160, -60 - Math.random() * 90, f.mass * 0.4 / bits, null);
+        } else if (s) {
             s.pile.add(f.x - s.x, f.mass);
+        }
         if (s || f.y > H + 10 || (f.loose && (f.x < -10 || f.x > W + 10))) {
             if (f.loose) {
                 f.on = false;

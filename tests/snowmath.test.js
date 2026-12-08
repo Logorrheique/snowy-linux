@@ -52,9 +52,15 @@ let off = shovel(road, 10, 14, 1, 0, MAX, 2 * MAX);
 check(off === 0 && road.slice(10, 15).every(h => h === 0) && road[15] > MAX && Math.abs(sum(road) - total) < 1e-3,
     'the shovel clears its path and heaps the snow up ahead, higher than snow settles');
 settle(road, MAX, 2 * MAX);
-check(road[15] > MAX, 'settling lets a shovelled heap stand');
+check(Math.max(...road.slice(12, 25)) > 6 + 6, 'settling lets a shovelled heap stand, its back slumping onto the cleared path');
 shovel(road, 30, 32, -1, 4, MAX, 2 * MAX);
 check(road.slice(30, 33).every(h => h === 4) && road[29] > 6, 'the shovel leaves the snow below its tip');
 total = sum(road);
 off = shovel(road, 45, 49, 1, 0, MAX, 2 * MAX);
 check(off > 0 && Math.abs(sum(road) + off - total) < 1e-3, 'snow pushed past the end comes back to fall off');
+
+const small = new Float32Array(60).fill(4), big = new Float32Array(60).fill(4);
+shovel(small, 10, 12, 1, 0, MAX, 2 * MAX);
+shovel(big, 10, 22, 1, 0, MAX, 2 * MAX);
+check(Math.max(...big) > Math.max(...small) + 4, 'a bigger push makes a bigger heap');
+check(big.slice(23).every((h, i, a) => i === 0 || a[i - 1] - h <= 2.01), 'ahead of the blade the heap slopes down, never steeper than the angle of repose');
