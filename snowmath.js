@@ -102,9 +102,10 @@ export function settle(cols, maxH, cap = maxH, slope = 2) {
 }
 
 // The pointer as a shovel crossing columns [a, b] in direction dir (+1 right, -1 left):
-// the snow there above its tip, keep px up, is pushed ahead and heaps up to cap.
-// Returns what found no room before the pile's end, to fall off it.
-export function shovel(cols, a, b, dir, keep, maxH, cap) {
+// the snow there above its tip, keep px up, is dropped just ahead of it, then slumps
+// forward until no step is steeper than slope px per column and none is above cap, so
+// the heap grows with what was pushed, like a real one. Returns what slid off the end.
+export function shovel(cols, a, b, dir, keep, maxH, cap, slope = 2) {
     const n = cols.length;
     let load = 0;
     for (let i = Math.max(0, a); i <= Math.min(n - 1, b); i++) {
@@ -112,12 +113,28 @@ export function shovel(cols, a, b, dir, keep, maxH, cap) {
         cols[i] -= h;
         load += h;
     }
-    for (let i = dir > 0 ? b + 1 : a - 1; load > 0 && i >= 0 && i < n; i += dir) {
-        const put = Math.max(0, Math.min(load, limit(i, n, maxH, cap) - cols[i]));
-        cols[i] += put;
-        load -= put;
+    const j0 = dir > 0 ? b + 1 : a - 1;
+    if (j0 < 0 || j0 >= n)
+        return load;
+    cols[j0] += load;
+    let off = 0, front = j0;
+    // passes over the heap until it stands: each one halves what is still too steep
+    for (let pass = 0, moved = true; moved && pass < 60; pass++) {
+        moved = false;
+        for (let j = j0; (j - front) * dir <= 0; j += dir) {
+            const k = j + dir, inside = k >= 0 && k < n;
+            const ex = Math.max(cols[j] - limit(j, n, maxH, cap), (cols[j] - (inside ? cols[k] : 0) - slope) / 2);
+            if (ex <= 1e-3)
+                continue;
+            cols[j] -= ex;
+            moved = true;
+            if (!inside)
+                off += ex;
+            else if ((cols[k] += ex) && (k - front) * dir > 0)
+                front = k;
+        }
     }
-    return load;
+    return off;
 }
 
 // Removes the snow of columns [i0, i1] and returns how much was taken.

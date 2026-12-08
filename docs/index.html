@@ -397,10 +397,27 @@ for (const box of document.querySelectorAll('.code')) {
       p.cols[i] -= h;
       carry += h;
     }
-    for (let j = dir > 0 ? b + 1 : a - 1; carry > 0.05 && j >= 0 && j < n; j += dir) {
-      const put = Math.min(carry, Math.max(0, room(j, n) - p.cols[j]));
-      p.cols[j] += put;
-      carry -= put;
+    // dropped just ahead, the heap slumps forward to the angle of repose: its size is what was pushed
+    const j0 = dir > 0 ? b + 1 : a - 1;
+    if (j0 >= 0 && j0 < n) {
+      p.cols[j0] += carry;
+      carry = 0;
+      let front = j0;
+      for (let pass = 0, moved = true; moved && pass < 40; pass++) {
+        moved = false;
+        for (let j = j0; (j - front) * dir <= 0; j += dir) {
+          const k = j + dir, inside = k >= 0 && k < n;
+          const ex = Math.max(p.cols[j] - room(j, n), (p.cols[j] - (inside ? p.cols[k] : 0) - 1.5) / 2);
+          if (ex <= 1e-3)
+            continue;
+          p.cols[j] -= ex;
+          moved = true;
+          if (!inside)
+            carry += ex;
+          else if ((p.cols[k] += ex) && (k - front) * dir > 0)
+            front = k;
+        }
+      }
     }
     p.spill += carry;
     p.dir = dir;
@@ -444,9 +461,10 @@ for (const box of document.querySelectorAll('.code')) {
     }
     ox = mx;
     for (const p of piles) {
-      if (p.spill < 3 || now - p.drop < 70)
+      if (p.spill < 0.4 || now - p.drop < 40)
         continue;
-      const m = Math.min(p.spill, 4 + Math.random() * 6);
+      // mostly small bits, now and then a big chunk
+      const m = Math.min(p.spill, 0.4 + 12 * Math.random() ** 3);
       p.spill -= m;
       p.drop = now;
       grains.push({x: p.dir > 0 ? p.r.right - 2 - Math.random() * 8 : p.r.left + 2 + Math.random() * 8,
@@ -480,8 +498,9 @@ for (const box of document.querySelectorAll('.code')) {
     }
     // a clump lands whole on the first pile below it, spread over three columns
     for (let k = grains.length - 1; k >= 0; k--) {
-      const g = grains[k], y0 = g.y;
-      g.vy += 700 * dt;
+      const g = grains[k], y0 = g.y, drag = 7 / g.r;  // small bits float, big chunks drop
+      g.vy += (700 - g.vy * drag) * dt;
+      g.vx += (wind * 3 / g.r - g.vx) * drag * 0.3 * dt;
       g.x += g.vx * dt;
       g.y += g.vy * dt;
       let landed = false;
@@ -489,8 +508,14 @@ for (const box of document.querySelectorAll('.code')) {
         const hit = p === g.from ? null : surface(p, g.x);
         if (hit && y0 <= hit[1] && g.y > hit[1]) {
           const n = p.cols.length;
+          // a big chunk bursts: most of it stays, a few bits splash out
+          const keep = g.m > 2.5 ? 0.6 : 1;
           for (let j = Math.max(0, hit[0] - 1); j <= Math.min(n - 1, hit[0] + 1); j++)
-            p.cols[j] = Math.min(MAXH, room(j, n), p.cols[j] + g.m * (j === hit[0] ? 0.5 : 0.25));
+            p.cols[j] = Math.min(MAXH, room(j, n), p.cols[j] + g.m * keep * (j === hit[0] ? 0.5 : 0.25));
+          for (let b = 0; keep < 1 && b < 3; b++) {
+            const m = g.m * 0.4 / 3;
+            grains.push({x: g.x, y: hit[1] - 2, vx: (Math.random() - 0.5) * 140, vy: -50 - Math.random() * 80, m, r: 1.3 + 0.75 * Math.sqrt(m), from: null});
+          }
           landed = true;
           break;
         }
