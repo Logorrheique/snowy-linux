@@ -164,7 +164,7 @@
       <article class="card" data-snow>
         <div class="k">Hand or shovel</div>
         <h3>Clear it your way</h3>
-        <p>By hand, the pointer skims the top of a drift and pushes a small heap ahead of it. The shovel scrapes a wide path down to the title bar. Past the end, the heap falls off in clumps.</p>
+        <p>By hand, the pointer skims the top of a drift and pushes a small heap ahead of it. The shovel scrapes a wide path down to the title bar. Push it past the end and it falls off in bits of every size: the big chunks burst where they land.</p>
       </article>
       <article class="card" data-snow>
         <div class="k">Shake</div>
@@ -285,7 +285,9 @@ rm ~/.config/snowy.conf</code></pre></div>
   <p><a href="https://github.com/Logorrheique/snowy-linux">GitHub</a> · <a href="https://github.com/Logorrheique/snowy-linux/blob/dev/LICENSE">MIT License</a></p>
 </footer>
 
-<script>
+<script type="module">
+import {COL, deposit, heightAt, outline, resample, settle, shovel} from './snowmath.js';
+
 // Copy buttons on the code blocks.
 for (const box of document.querySelectorAll('.code')) {
   const b = document.createElement('button');
@@ -304,9 +306,11 @@ for (const box of document.querySelectorAll('.code')) {
   box.append(b);
 }
 
-// The page's own snow: it falls behind the content, settles on top of every [data-snow]
-// element, and the pointer clears it by hand or with a shovel, like the extension does on
-// windows. What falls off comes down in clumps, which land on what is below.
+// The page's own snow runs the extension's code with its default settings: snowmath.js is
+// a copy of the extension's, and the rest follows extension.js. It falls behind the content,
+// settles on top of every [data-snow] element, and the pointer clears it by hand or with a
+// shovel, like the extension does on windows. What falls off comes down in bits of every
+// size, which land on what is below.
 (() => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     for (const v of document.querySelectorAll('video')) {
@@ -317,7 +321,8 @@ for (const box of document.querySelectorAll('.code')) {
     return;
   }
   const cv = document.getElementById('snow'), cx = cv.getContext('2d');
-  const COL = 4, MAXH = 9, CAP = 18, TAPER = 22, RADIUS = 16;
+  // snowy.conf's defaults; RADIUS follows the page's rounded corners
+  const MAXH = 16, CAP = 2 * MAXH, RADIUS = 16, POINTER = 80, LOOSE = 150, WIND = 0.1, REACH = {hand: 6, shovel: 36};
   let W = 0, H = 0;
   const resize = () => {
     const dpr = Math.min(2, devicePixelRatio || 1);
@@ -330,30 +335,30 @@ for (const box of document.querySelectorAll('.code')) {
   addEventListener('resize', resize);
   resize();
 
-  const piles = [...document.querySelectorAll('[data-snow]')].map(el => ({el, cols: new Float32Array(0), r: null, spill: 0, dir: 1, drop: 0}));
+  const piles = [...document.querySelectorAll('[data-snow]')].map(el => ({el, cols: new Float32Array(0), r: null, spill: [0, 0]}));
 
   // The hand skims the snow above its tip within a small reach; the shovel scrapes a wide path.
   const ink = 'stroke="#0b1430" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
   const TOOLS = {
-    hand: {reach: 8, above: 8, below: 6, skim: true, hot: [17, 5],
+    hand: {hot: [17, 5],
       svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32"><g ${ink}>` +
         '<ellipse cx="9.8" cy="16.5" rx="2.6" ry="4.6" transform="rotate(-40 9.8 16.5)" fill="#8fbcff"/>' +
         '<path d="M11 25V11.5a6.5 6.5 0 0 1 13 0V25z" fill="#8fbcff"/>' +
         '<rect x="9.5" y="24" width="16" height="5.5" rx="2" fill="#fff"/></g></svg>'},
-    shovel: {reach: 40, above: 22, below: 12, skim: false, hot: [5, 27],
+    shovel: {hot: [5, 27],
       svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">' +
         '<g stroke-linecap="round"><path d="M27 3 16 15M24.5 1.5l5 5" stroke="#0b1430" stroke-width="4.8"/>' +
         '<path d="M27 3 16 15M24.5 1.5l5 5" stroke="#c58a4a" stroke-width="2.6"/></g>' +
         `<path d="M14.2 12.6l5.2 5.2-6.8 9.6c-1.4 2-4 2.2-5.6.6l-2.9-2.9c-1.6-1.6-1.4-4.2.6-5.6z" fill="#dfe8f6" ${ink}/></svg>`},
   };
-  let tool = TOOLS.hand;
+  let tool = 'hand';
   const bar = document.querySelector('.tools');
   const pick = name => {
-    tool = TOOLS[name];
+    tool = name;
     for (const b of bar.querySelectorAll('button'))
       b.setAttribute('aria-pressed', String(b.dataset.tool === name));
     document.documentElement.style.cursor =
-      `url("data:image/svg+xml,${encodeURIComponent(tool.svg)}") ${tool.hot[0]} ${tool.hot[1]}, auto`;
+      `url("data:image/svg+xml,${encodeURIComponent(TOOLS[name].svg)}") ${TOOLS[name].hot[0]} ${TOOLS[name].hot[1]}, auto`;
   };
   for (const b of bar.querySelectorAll('button')) {
     b.querySelector('.ico').innerHTML = TOOLS[b.dataset.tool].svg;
@@ -361,22 +366,50 @@ for (const box of document.querySelectorAll('.code')) {
   }
   bar.hidden = false;
   pick('hand');
-  const flake = top => {
-    const r = 0.8 + Math.random() ** 2 * 2.2;
-    return {x: Math.random() * W, y: top ? -10 - Math.random() * 60 : Math.random() * H, r,
-        v: 22 + r * 16 + Math.random() * 12, sway: 6 + Math.random() * 16, f: 0.5 + Math.random(), ph: Math.random() * 7, vx: 0};
+
+  // the extension's flakes, drawn as dots (its big crystals count as near flakes)
+  const flake = () => {
+    const near = Math.random() < 0.3;
+    return {loose: false, x: Math.random() * W, y: Math.random() * H, vx: 0, vy: 0,
+      size: near ? 7 + Math.random() * 4 : 4 + Math.random() * 2,
+      speed: near ? 55 + Math.random() * 35 : 25 + Math.random() * 20, depth: near ? 1 : 0.55,
+      sway: 8 + Math.random() * 22, freq: 0.6 + Math.random(), phase: Math.random() * 6.3,
+      mass: near ? 3 : 1.5, stick: near ? 0.35 : 0.6};
   };
-  const flakes = Array.from({length: Math.min(170, Math.round(W * H / 11000))}, () => flake(false));
-  const grains = [];
-  // edge px from a pile's end: snow thins out to nothing there
-  const room = (i, n) => {
-    const e = Math.min(i + 0.5, n - i - 0.5) * COL / TAPER;
-    return e >= 1 ? CAP : MAXH * Math.max(0, e) ** 2 * (3 - 2 * Math.max(0, e));
+  const flakes = Array.from({length: Math.min(170, Math.round(W * H / 11000))}, flake);
+  const loose = [];
+
+  // A bit never lands back on the pile it came from: swept snow falls off.
+  const spawn = (x, y, vx, vy, mass, from) => {
+    if (loose.length >= LOOSE)
+      return;  // with every bit already in flight, the snow still goes, unseen
+    const size = Math.min(26, 4 + 3.5 * Math.sqrt(mass));
+    // small bits ride the wind, big chunks drop through it
+    loose.push({loose: true, x, y, vx, vy, mass, from, size, depth: Math.min(1, 6 / size), speed: 0, sway: 0, freq: 0, phase: 0});
   };
-  // how far the top edge curves down at x, following the element's rounded corners
-  const corner = (x, w) => {
-    const e = Math.min(x, w - x);
-    return e < RADIUS ? RADIUS - Math.sqrt(RADIUS * RADIUS - (RADIUS - e) ** 2) : 0;
+  // mostly small bits, now and then a big chunk
+  const clumps = (x, y, mass, dir, from) => {
+    for (let m = mass; m > 0.3;) {
+      const k = Math.min(m, 0.6 + 20 * Math.random() ** 3);
+      spawn(x - dir * Math.random() * 14, y - Math.random() * 8, dir * (20 + Math.random() * 90), -10 - Math.random() * 80, k, from);
+      m -= k;
+    }
+  };
+  const add = (p, x, h) => deposit(p.cols, Math.floor((x - p.r.left) / COL), h, MAXH);
+
+  // the pile whose snow line a thing falling from y0 to y1 at x crosses, or null
+  const hit = (x, y0, y1, from) => {
+    for (const p of piles) {
+      const r = p.r;
+      if (p === from || x < r.left || x >= r.right)
+        continue;
+      const top = r.top - heightAt(p.cols, x - r.left);
+      if (y1 < top || y1 > r.bottom)
+        continue;
+      // inside the element, it falls on behind it
+      return y0 <= top + 1 ? p : null;
+    }
+    return null;
   };
 
   let mx = -1e4, my = -1e4, ox = null;
@@ -386,183 +419,154 @@ for (const box of document.querySelectorAll('.code')) {
   }, {passive: true});
   document.documentElement.addEventListener('mouseleave', () => (mx = my = -1e4));
 
-  // Sweeping sideways from x0 to x1 pushes the snow within the tool's reach, above keep px,
-  // into a heap ahead of the pointer; what goes past the end waits to fall off in clumps.
-  const shovel = (p, x0, x1, keep) => {
-    const n = p.cols.length, dir = Math.sign(x1 - x0);
-    const a = Math.floor((Math.min(x0, x1) - tool.reach) / COL), b = Math.floor((Math.max(x0, x1) + tool.reach) / COL);
-    let carry = 0;
-    for (let i = Math.max(0, a); i <= Math.min(n - 1, b); i++) {
-      const h = Math.max(0, p.cols[i] - keep);
-      p.cols[i] -= h;
-      carry += h;
+  // Moved sideways through a drift from ox to px, the pointer pushes the snow within its
+  // reach into a heap ahead of it, and what goes past the end falls off. The hand leaves
+  // the snow below its tip, the shovel scrapes it all.
+  const sweep = (ox, px, py) => {
+    const big = tool === 'shovel', reach = REACH[tool];
+    for (const p of piles) {
+      const r = p.r;
+      if (px < r.left || px >= r.right || py < r.top - heightAt(p.cols, px - r.left) - (big ? 20 : 8) || py > r.top + 5)
+        continue;
+      const a = Math.floor((Math.min(ox, px) - reach - r.left) / COL);
+      const b = Math.floor((Math.max(ox, px) + reach - r.left) / COL);
+      const dir = Math.sign(px - ox);
+      p.spill[dir > 0 ? 1 : 0] += shovel(p.cols, a, b, dir, big ? 0 : Math.max(0, r.top - py), MAXH, CAP);
+      return;
     }
-    // dropped just ahead, the heap slumps forward to the angle of repose: its size is what was pushed
-    const j0 = dir > 0 ? b + 1 : a - 1;
-    if (j0 >= 0 && j0 < n) {
-      p.cols[j0] += carry;
-      carry = 0;
-      let front = j0;
-      for (let pass = 0, moved = true; moved && pass < 40; pass++) {
-        moved = false;
-        for (let j = j0; (j - front) * dir <= 0; j += dir) {
-          const k = j + dir, inside = k >= 0 && k < n;
-          const ex = Math.max(p.cols[j] - room(j, n), (p.cols[j] - (inside ? p.cols[k] : 0) - 1.5) / 2);
-          if (ex <= 1e-3)
-            continue;
-          p.cols[j] -= ex;
-          moved = true;
-          if (!inside)
-            carry += ex;
-          else if ((p.cols[k] += ex) && (k - front) * dir > 0)
-            front = k;
-        }
-      }
-    }
-    p.spill += carry;
-    p.dir = dir;
-  };
-  // where a falling thing at x crosses the snow on p, or null
-  const surface = (p, x) => {
-    if (x < p.r.left || x >= p.r.right || p.r.bottom < 0 || p.r.top > H)
-      return null;
-    const i = Math.floor((x - p.r.left) / COL);
-    return [i, p.r.top - p.cols[i] + corner(x - p.r.left, p.r.width)];
   };
 
-  let last = performance.now(), t = 0;
+  // Moves a flake or a loose bit; true when it is gone (landed or off screen).
+  const move = (f, dt, wind) => {
+    const y0 = f.y, dx = f.x - mx, dy = f.y - my, d2 = dx * dx + dy * dy;
+    if (d2 < POINTER * POINTER && d2 > 1) {
+      const d = Math.sqrt(d2), k = (1 - d / POINTER) * 1500 * dt / d;
+      f.vx += dx * k;
+      f.vy += dy * k;
+    }
+    // air drag: a loose bit falls no faster than about 20 times its size per second
+    const drag = f.loose ? 30 / f.size : 2.5;
+    f.vx -= f.vx * drag * dt;
+    if (f.loose)
+      f.vy += (600 - f.vy * drag) * dt;
+    else
+      f.vy -= f.vy * 3 * dt;
+    f.x += (wind * f.depth + Math.sin(t * f.freq + f.phase) * f.sway + f.vx) * dt;
+    f.y += (f.loose ? f.vy : f.speed + f.vy) * dt;
+
+    let p = f.y > y0 ? hit(f.x, y0, f.y, f.from) : null;
+    if (p && !f.loose && Math.random() > f.stick)
+      p = null;
+    if (p && f.loose && f.mass > 3) {
+      // a big chunk bursts on impact: most of it stays, a few bits splash out
+      const bits = 2 + Math.floor(Math.random() * 3), top = p.r.top - heightAt(p.cols, f.x - p.r.left);
+      add(p, f.x, f.mass * 0.6);
+      for (let i = 0; i < bits; i++)
+        spawn(f.x, top - 2, (Math.random() - 0.5) * 160, -60 - Math.random() * 90, f.mass * 0.4 / bits, null);
+    } else if (p) {
+      add(p, f.x, f.mass);
+    }
+    return !!p || f.y > H + 10 || (f.loose && (f.x < -10 || f.x > W + 10));
+  };
+
+  // Along the top of the snow, then back along its base unless open; a shadow pass (dy > 0)
+  // is shifted down by at most a third of the snow's depth, so it fades out where it thins.
+  const trace = (pts, x0, y0, dy, open = false) => {
+    const d = k => Math.min(dy, (pts[k + 2] - pts[k + 1]) / 3);
+    cx.beginPath();
+    for (let k = 0; k < pts.length; k += 3)
+      cx.lineTo(x0 + pts[k], y0 + pts[k + 1] + d(k));
+    if (open)
+      return;
+    for (let k = pts.length - 3; k >= 0; k -= 3)
+      cx.lineTo(x0 + pts[k], y0 + pts[k + 2] + d(k));
+    cx.closePath();
+  };
+
+  let last = performance.now(), t = 0, tick = 0;
   const frame = now => {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     t += dt;
     for (const p of piles) {
       p.r = p.el.getBoundingClientRect();
       const n = Math.max(1, Math.ceil(p.r.width / COL));
-      // a new pile starts with a light dusting, a resized one keeps its snow
+      // a new pile starts with a dusting, like a new window; a resized one keeps its snow
       if (n !== p.cols.length) {
-        p.cols = p.cols.length
-          ? Float32Array.from({length: n}, (_, i) => p.cols[Math.floor(i * p.cols.length / n)])
-          : Float32Array.from({length: n}, (_, i) => Math.min(room(i, n), 2.5 + Math.random() * 2));
+        const fresh = !p.cols.length;
+        p.cols = resample(p.cols, n);
+        for (let i = 0; fresh && i < n; i++)
+          deposit(p.cols, i, 7 * (0.6 + Math.random() * 0.4), MAXH);
       }
     }
 
     // a real sweep, not the pointer entering the window
-    if (ox !== null && mx !== ox && Math.abs(mx - ox) < 200) {
-      for (const p of piles) {
-        const hit = surface(p, mx);
-        if (!hit)
-          continue;
-        const base = hit[1] + p.cols[hit[0]];  // the element's edge under the pointer
-        if (my > hit[1] - tool.above && my < base + tool.below) {
-          shovel(p, ox - p.r.left, mx - p.r.left, tool.skim ? Math.max(0, base - my) : 0);
-          break;
-        }
-      }
-    }
+    if (ox !== null && mx !== ox && Math.abs(mx - ox) < 200)
+      sweep(ox, mx, my);
     ox = mx;
-    for (const p of piles) {
-      if (p.spill < 0.4 || now - p.drop < 40)
-        continue;
-      // mostly small bits, now and then a big chunk
-      const m = Math.min(p.spill, 0.4 + 12 * Math.random() ** 3);
-      p.spill -= m;
-      p.drop = now;
-      grains.push({x: p.dir > 0 ? p.r.right - 2 - Math.random() * 8 : p.r.left + 2 + Math.random() * 8,
-        y: p.r.top - 4 - Math.random() * 6, vx: p.dir * (30 + Math.random() * 90), vy: -20 - Math.random() * 70,
-        m, r: 1.3 + 0.75 * Math.sqrt(m), from: p});
+
+    // gentle gusts around the chosen wind
+    const wind = (WIND + 0.25 * Math.sin(t * 0.13) * Math.sin(t * 0.37 + 1)) * 70;
+    for (const f of flakes) {
+      if (move(f, dt, wind))
+        Object.assign(f, {x: Math.random() * W, y: -10 - Math.random() * 40, vx: 0, vy: 0});
+      if (f.x < -20)
+        f.x += W + 40;
+      else if (f.x > W + 20)
+        f.x -= W + 40;
+    }
+    for (let k = loose.length - 1; k >= 0; k--) {
+      if (move(loose[k], dt, wind))
+        loose.splice(k, 1);
     }
 
-    const wind = 10 + 14 * Math.sin(t * 0.15);
-    for (const f of flakes) {
-      const dx = f.x - mx, dy = f.y - my, d2 = dx * dx + dy * dy;
-      if (d2 < 3600 && d2 > 1)
-        f.vx += dx / Math.sqrt(d2) * (1 - Math.sqrt(d2) / 60) * 900 * dt;
-      f.vx -= f.vx * 2.5 * dt;
-      const y0 = f.y;
-      f.x += (wind * f.r / 2 + Math.sin(t * f.f + f.ph) * f.sway + f.vx) * dt;
-      f.y += f.v * dt;
-      let landed = false;
+    // the snow settles ten times a second, and what slid off a pile's end falls in bits
+    if ((tick += dt) >= 0.1) {
+      tick = 0;
       for (const p of piles) {
-        const hit = surface(p, f.x);
-        // the rest fall on, behind the element
-        if (hit && y0 <= hit[1] && f.y > hit[1] && Math.random() < 0.55) {
-          p.cols[hit[0]] = Math.min(MAXH, room(hit[0], p.cols.length), p.cols[hit[0]] + f.r * 0.7);
-          landed = true;
-          break;
-        }
-      }
-      if (landed || f.y > H + 10)
-        Object.assign(f, flake(true));
-      if (f.x < -20) f.x += W + 40;
-      else if (f.x > W + 20) f.x -= W + 40;
-    }
-    // a clump lands whole on the first pile below it, spread over three columns
-    for (let k = grains.length - 1; k >= 0; k--) {
-      const g = grains[k], y0 = g.y, drag = 7 / g.r;  // small bits float, big chunks drop
-      g.vy += (700 - g.vy * drag) * dt;
-      g.vx += (wind * 3 / g.r - g.vx) * drag * 0.3 * dt;
-      g.x += g.vx * dt;
-      g.y += g.vy * dt;
-      let landed = false;
-      for (const p of piles) {
-        const hit = p === g.from ? null : surface(p, g.x);
-        if (hit && y0 <= hit[1] && g.y > hit[1]) {
-          const n = p.cols.length;
-          // a big chunk bursts: most of it stays, a few bits splash out
-          const keep = g.m > 2.5 ? 0.6 : 1;
-          for (let j = Math.max(0, hit[0] - 1); j <= Math.min(n - 1, hit[0] + 1); j++)
-            p.cols[j] = Math.min(MAXH, room(j, n), p.cols[j] + g.m * keep * (j === hit[0] ? 0.5 : 0.25));
-          for (let b = 0; keep < 1 && b < 3; b++) {
-            const m = g.m * 0.4 / 3;
-            grains.push({x: g.x, y: hit[1] - 2, vx: (Math.random() - 0.5) * 140, vy: -50 - Math.random() * 80, m, r: 1.3 + 0.75 * Math.sqrt(m), from: null});
-          }
-          landed = true;
-          break;
-        }
-      }
-      if (landed || g.y > H + 10)
-        grains.splice(k, 1);
-    }
-    // snow slumps: a column far above its neighbours slides down onto them
-    for (const p of piles) {
-      const c = p.cols;
-      for (let i = 1; i < c.length; i++) {
-        const d = c[i] - c[i - 1];
-        if (Math.abs(d) > 1.2) {
-          c[i] = Math.min(room(i, c.length), c[i] - d * 0.2);
-          c[i - 1] = Math.min(room(i - 1, c.length), c[i - 1] + d * 0.2);
+        const [l, r] = settle(p.cols, MAXH, CAP);
+        p.spill[0] += l;
+        p.spill[1] += r;
+        for (const side of [0, 1]) {
+          // gathered until there is enough to fall
+          if (p.spill[side] < 6)
+            continue;
+          clumps(side ? p.r.right - 2 : p.r.left + 2, p.r.top - 4, p.spill[side], side ? 1 : -1, p);
+          p.spill[side] = 0;
         }
       }
     }
 
     cx.clearRect(0, 0, W, H);
     for (const p of piles) {
-      const r = p.r, c = p.cols;
-      if (r.bottom < 0 || r.top - CAP > H || !c.some(h => h > 0.3))
+      const r = p.r;
+      if (r.bottom < 0 || r.top - CAP > H || !p.cols.some(h => h > 0.2))
         continue;
-      cx.beginPath();
-      cx.moveTo(r.left, r.top + corner(0, r.width));
-      for (let i = 0; i < c.length; i++) {
-        const x = Math.min(r.width, (i + 0.5) * COL);
-        const h = (c[Math.max(0, i - 1)] + 2 * c[i] + c[Math.min(c.length - 1, i + 1)]) / 4;
-        cx.lineTo(r.left + x, r.top + corner(x, r.width) - h);
+      const pts = outline(p.cols, r.width, MAXH, RADIUS, CAP);
+      // a soft contact shadow, a white to ice-blue body, a faint line along the top
+      for (const [dy, a] of [[2.5, 0.08], [1.2, 0.16]]) {
+        trace(pts, r.left, r.top, dy);
+        cx.fillStyle = `rgba(26,41,82,${a})`;
+        cx.fill();
       }
-      cx.lineTo(r.right, r.top + corner(r.width, r.width));
-      for (let x = r.width; x >= 0; x -= 2)
-        cx.lineTo(r.left + x, r.top + corner(x, r.width));
-      cx.closePath();
+      trace(pts, r.left, r.top, 0);
       const g = cx.createLinearGradient(0, r.top - MAXH, 0, r.top);
       g.addColorStop(0, '#ffffff');
-      g.addColorStop(1, '#d6e2f5');
+      g.addColorStop(1, '#d6e3f5');
       cx.fillStyle = g;
       cx.fill();
+      trace(pts, r.left, r.top, 0, true);
+      cx.strokeStyle = 'rgba(115,135,179,.45)';
+      cx.lineWidth = 0.8;
+      cx.stroke();
     }
+    // a dot's visible core is about half the extension's quad size
     cx.fillStyle = 'rgba(255,255,255,.85)';
     cx.beginPath();
-    for (const list of [flakes, grains]) {
+    for (const list of [flakes, loose]) {
       for (const f of list) {
-        cx.moveTo(f.x + f.r, f.y);
-        cx.arc(f.x, f.y, f.r, 0, 6.2832);
+        cx.moveTo(f.x + f.size / 4, f.y);
+        cx.arc(f.x, f.y, f.size / 4, 0, 6.2832);
       }
     }
     cx.fill();
