@@ -12,34 +12,35 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>❄️</text></svg>">
 <style>
   :root {
-    --sky-0: #070c1f; --sky-1: #111a3c; --sky-2: #1d2b5c;
+    --sky-0: #031b46; --sky-1: #031637; --sky-2: #0b2255;
     --ink: #eef3ff; --muted: #a9b7dc; --faint: #7385b4;
     --ice: #a9cbff; --card: rgba(22, 32, 70, .78); --line: rgba(169, 203, 255, .16);
     --mono: ui-monospace, "Ubuntu Mono", "JetBrains Mono", "Cascadia Code", Menlo, monospace;
   }
   * { box-sizing: border-box; }
-  html { background: var(--sky-0); color-scheme: dark; scroll-behavior: smooth; }
+  html { background: linear-gradient(180deg, var(--sky-1) 50%, var(--sky-2)); color-scheme: dark; scroll-behavior: smooth; }
   body {
     margin: 0; color: var(--ink); min-height: 100vh;
     font: 17px/1.6 ui-sans-serif, system-ui, "Ubuntu", "Cantarell", "Segoe UI", sans-serif;
-    background:
-      radial-gradient(900px 600px at 82% -8%, rgba(120, 145, 230, .28), transparent 70%),
-      linear-gradient(180deg, var(--sky-0) 0, var(--sky-1) 900px, var(--sky-2) 100%);
-    background-attachment: fixed;
   }
+  /* the wallpaper behind the top of the page, fading into its colour */
+  body::before {
+    content: ""; position: absolute; inset: 0 0 auto; height: max(56.25vw, 760px); z-index: -1;
+    background:
+      radial-gradient(ellipse 60% 45% at 50% 22%, rgba(3, 20, 55, .6), transparent 70%),
+      linear-gradient(180deg, rgba(3, 22, 55, 0) 62%, var(--sky-1)),
+      url("wallpaper.jpg") center top / cover no-repeat;
+  }
+  a, button, summary { cursor: pointer; }
   #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
   main, footer { position: relative; z-index: 1; }
   a { color: var(--ice); text-underline-offset: 3px; }
   a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--ice); outline-offset: 3px; border-radius: 6px; }
   .wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
 
-  .hero { padding: 72px 0 40px; text-align: center; }
-  .moon {
-    width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 22px;
-    background: radial-gradient(circle at 36% 38%, #e9e2c8 0 7px, transparent 8px),
-                radial-gradient(circle at 64% 64%, #e9e2c8 0 5px, transparent 6px), #fff6d8;
-    box-shadow: 0 0 60px 18px rgba(160, 185, 255, .25);
-  }
+  .hero { padding: clamp(56px, 7vw, 110px) 0 40px; text-align: center; }
+  .hero h1, .hero .tagline { text-shadow: 0 2px 22px rgba(2, 12, 35, .85); }
+  .hero .meta { display: inline-block; padding: 5px 14px; border-radius: 999px; background: rgba(3, 18, 50, .72); color: var(--muted); }
   h1 { font-size: clamp(42px, 7vw, 76px); line-height: 1.02; letter-spacing: -.03em; margin: 0; }
   h1 span { color: var(--ice); }
   .tagline { font-size: clamp(18px, 2.2vw, 22px); color: var(--muted); max-width: 680px; margin: 18px auto 30px; }
@@ -55,7 +56,7 @@
   .meta { margin-top: 18px; color: var(--faint); font-size: 14px; }
 
   .screen {
-    margin: 56px auto 0; border-radius: 14px; overflow: hidden; background: #000;
+    margin: clamp(120px, 17vw, 300px) auto 0; border-radius: 14px; overflow: hidden; background: #000;
     border: 1px solid var(--line); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .7), 0 0 0 6px rgba(255, 255, 255, .03);
   }
   .screen video, .screen img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
@@ -115,6 +116,19 @@
   details pre { margin-top: 10px; white-space: pre-wrap; word-break: break-all; }
   kbd { font: 600 13px var(--mono); padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line); background: rgba(255, 255, 255, .08); }
 
+  .tools {
+    position: fixed; right: 18px; bottom: 18px; z-index: 2; display: flex; gap: 4px; padding: 5px;
+    border-radius: 999px; background: rgba(3, 14, 40, .85); border: 1px solid var(--line);
+    backdrop-filter: blur(8px); box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .6);
+  }
+  .tools[hidden] { display: none; }
+  .tools button {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px 6px 8px; border: 0; border-radius: 999px;
+    background: none; color: var(--muted); font: 600 14px/1 inherit;
+  }
+  .tools button[aria-pressed="true"] { background: #f4f8ff; color: #0b1430; }
+  .tools svg { width: 24px; height: 24px; display: block; }
+
   footer { padding: 96px 0 56px; color: var(--faint); font-size: 15px; text-align: center; }
   footer p { margin: 6px 0; }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } }
@@ -124,24 +138,23 @@
 <canvas id="snow" aria-hidden="true"></canvas>
 <main>
   <header class="hero wrap">
-    <div class="moon" aria-hidden="true"></div>
     <h1>Snowy <span>for Linux</span></h1>
-    <p class="tagline">Snow for your GNOME desktop. It settles on your windows, your pointer shovels it, and three snowmen have a snowball fight on your wallpaper.</p>
+    <p class="tagline">Snow for your GNOME desktop. It settles on your windows, you clear it by hand or with a shovel, and three snowmen have a snowball fight in the drift.</p>
     <div class="actions">
       <a class="btn primary" href="#install">Install it</a>
       <a class="btn" href="https://github.com/Logorrheique/snowy-linux">Source on GitHub</a>
     </div>
-    <p class="meta">GNOME Shell 50 · MIT license · no sudo, one settings file</p>
+    <p class="meta">GNOME Shell 50 · MIT license · no sudo, one settings file · <a href="#wallpaper">free wallpaper</a></p>
     <div class="screen" data-snow>
       <video src="demo.mp4" poster="screenshot.jpg" autoplay muted loop playsinline
-        aria-label="Snow falling on a desktop: it settles on a text editor and a terminal, the pointer shovels the editor's snow off the end of its title bar, a shaken terminal loses its snow, and three snowmen play at the bottom"></video>
+        aria-label="Snow falling on a desktop in front of snowy mountains: the pointer pushes the snow on a text editor off by hand, and it falls in clumps onto the snowmen's hill; then the shovel, picked in the snowflake menu, scrapes a terminal's title bar clean"></video>
     </div>
     <p class="credit" data-snow>Inspired by <a href="https://github.com/soloiaros/snowy-mac"><strong>Snowy for Mac</strong></a> by Yaroslav Solovev (<a href="https://github.com/soloiaros">soloiaros</a>). Snow that settles on your windows and that you push around with the pointer is his idea. Snowy for Linux brings it to GNOME, written from scratch. If you have a Mac, go get the original.</p>
   </header>
 
   <section class="wrap" aria-labelledby="what">
     <h2 id="what">Winter, on your desktop</h2>
-    <p class="lead">Try it right here: snow is piling up on these cards. Sweep the pointer sideways along the top of one.</p>
+    <p class="lead">Try it right here: snow is piling up on these cards. Pick the hand or the shovel at the bottom right, then sweep the pointer sideways along the top of a card.</p>
     <div class="grid">
       <article class="card" data-snow>
         <div class="k">Settles</div>
@@ -149,9 +162,9 @@
         <p>Each window collects its own drift along its top edge. It moves, minimizes and switches workspaces with the window, and shows up in the overview.</p>
       </article>
       <article class="card" data-snow>
-        <div class="k">Shovel</div>
-        <h3>Your pointer is a shovel</h3>
-        <p>Drag it sideways through a drift and the snow heaps up ahead of it. Push the heap past the end of the window and it tumbles off.</p>
+        <div class="k">Hand or shovel</div>
+        <h3>Clear it your way</h3>
+        <p>By hand, the pointer skims the top of a drift and pushes a small heap ahead of it. The shovel scrapes a wide path down to the title bar. Past the end, the heap falls off in clumps.</p>
       </article>
       <article class="card" data-snow>
         <div class="k">Shake</div>
@@ -161,7 +174,7 @@
       <article class="card" data-snow>
         <div class="k">Snowmen</div>
         <h3>A snowball fight</h3>
-        <p>Three snowmen throw snowballs at each other, dodge, get hit and fall over, on your wallpaper, behind your windows.</p>
+        <p>Three snowmen stand in the drift along the dock and throw snowballs at each other. Snow that falls their way piles up around them.</p>
       </article>
       <article class="card" data-snow>
         <div class="k">Out of the way</div>
@@ -179,7 +192,7 @@
   <section class="wrap split" aria-labelledby="behind">
     <figure>
       <div class="shot" data-snow><img src="screenshot.jpg" width="1920" height="1080" loading="lazy"
-        alt="A moonlit GNOME desktop: snow lies on a text editor and on a terminal; the drift along the dock passes behind the terminal, whose tmux status line stays visible"></div>
+        alt="A GNOME desktop in front of snowy mountains: snow lies on a text editor and on a terminal; the drift along the dock passes behind the terminal, whose tmux status line stays visible"></div>
       <figcaption>The drift along the dock stops where the terminal begins, and its tmux status line stays clear.</figcaption>
     </figure>
     <div>
@@ -196,13 +209,26 @@
   <section class="wrap split rev" aria-labelledby="men">
     <div>
       <h2 id="men">Three snowmen, one feud</h2>
-      <p class="lead">At the bottom of your wallpaper, behind every window, three snowmen trade snowballs all day. Each one is drawn once per pose and moves only through cheap actor transforms.</p>
+      <p class="lead">At the bottom of your wallpaper, behind every window, three snowmen trade snowballs all day. Their hill is part of the drift: the snow you knock off a window lands around them and buries their feet.</p>
       <p class="lead">Not in the mood? One switch in the snowflake menu sends them home.</p>
     </div>
     <figure>
       <div class="shot" data-snow><img src="snowmen.gif" width="690" height="202" loading="lazy"
-        alt="Close-up of three snowmen on a snowy hill throwing snowballs at each other"></div>
+        alt="Close-up of three snowmen standing in the snow drift, throwing snowballs at each other"></div>
     </figure>
+  </section>
+
+  <section class="wrap split" id="wallpaper" aria-labelledby="wall">
+    <figure>
+      <div class="shot" data-snow><img src="wallpaper.jpg" width="1672" height="941" loading="lazy"
+        alt="Snowy mountains under a starry night sky, above a sea of clouds and a dark pine forest"></div>
+    </figure>
+    <div>
+      <h2 id="wall">Take the night home</h2>
+      <p class="lead">The snowy mountains behind this page, as a wallpaper: a dark sky where every flake shows, and a pine forest for the snowmen to stand in front of.</p>
+      <a class="btn primary" href="snowy-night-mountains.png" download>Download the wallpaper</a>
+      <p class="meta">PNG, 1672 × 941. In GNOME: Settings, Appearance, Add Picture.</p>
+    </div>
   </section>
 
   <section class="wrap" id="install" aria-labelledby="install-title">
@@ -227,15 +253,17 @@ cd snowy-linux
       </div>
       <div class="step">
         <h3>Make it yours</h3>
-        <p>The snowflake in the top bar turns the snow on or off and offers <strong>Light</strong>, <strong>Steady</strong> or <strong>Flurry</strong>, a <strong>Wind</strong> slider, the <strong>Snowmen</strong> switch and <strong>Clear snow</strong>. Everything else is in <code>~/.config/snowy.conf</code>: save it and the snow restarts with the new values.</p>
-        <img class="menu" src="menu.png" width="480" height="400" loading="lazy"
-          alt="The snowflake menu in the top bar: Let it snow, Light, Steady, Flurry, a Wind slider, the Snowmen switch and Clear snow">
+        <p>The snowflake in the top bar turns the snow on or off and offers <strong>Light</strong>, <strong>Steady</strong> or <strong>Flurry</strong>, a <strong>Wind</strong> slider, <strong>Clear by hand</strong> or <strong>Clear with a shovel</strong>, the <strong>Snowmen</strong> switch and <strong>Clear snow</strong>. Everything else is in <code>~/.config/snowy.conf</code>: save it and the snow restarts with the new values.</p>
+        <img class="menu" src="menu.png" width="480" height="470" loading="lazy"
+          alt="The snowflake menu in the top bar: Let it snow, Light, Steady, Flurry, a Wind slider, Clear by hand, Clear with a shovel, the Snowmen switch and Clear snow">
         <div class="code"><pre><code>[snowy]
 intensity=flurry
 # -1 (blowing left) to 1 (blowing right)
 wind=-0.5
 # deepest snow along the bottom, in px
 bottom=12
+# what the pointer clears snow with: hand or shovel
+tool=shovel
 snowmen=false</code></pre></div>
       </div>
       <div class="step">
@@ -246,6 +274,11 @@ rm ~/.config/snowy.conf</code></pre></div>
     </div>
   </section>
 </main>
+
+<div class="tools" role="group" aria-label="Clear this page's snow with" hidden>
+  <button type="button" aria-pressed="true" data-tool="hand"><span class="ico" aria-hidden="true"></span>Hand</button>
+  <button type="button" aria-pressed="false" data-tool="shovel"><span class="ico" aria-hidden="true"></span>Shovel</button>
+</div>
 
 <footer class="wrap">
   <p>Snowy for Linux is an independent port of <a href="https://github.com/soloiaros/snowy-mac">Snowy for Mac</a> by Yaroslav Solovev, not affiliated with it and sharing no code with it. Thank you for the idea and the name!</p>
@@ -272,7 +305,8 @@ for (const box of document.querySelectorAll('.code')) {
 }
 
 // The page's own snow: it falls behind the content, settles on top of every [data-snow]
-// element and the pointer shovels it, like the extension does on windows.
+// element, and the pointer clears it by hand or with a shovel, like the extension does on
+// windows. What falls off comes down in clumps, which land on what is below.
 (() => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     for (const v of document.querySelectorAll('video')) {
@@ -296,7 +330,37 @@ for (const box of document.querySelectorAll('.code')) {
   addEventListener('resize', resize);
   resize();
 
-  const piles = [...document.querySelectorAll('[data-snow]')].map(el => ({el, cols: new Float32Array(0), r: null}));
+  const piles = [...document.querySelectorAll('[data-snow]')].map(el => ({el, cols: new Float32Array(0), r: null, spill: 0, dir: 1, drop: 0}));
+
+  // The hand skims the snow above its tip within a small reach; the shovel scrapes a wide path.
+  const ink = 'stroke="#0b1430" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
+  const TOOLS = {
+    hand: {reach: 8, above: 8, below: 6, skim: true, hot: [17, 5],
+      svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32"><g ${ink}>` +
+        '<ellipse cx="9.8" cy="16.5" rx="2.6" ry="4.6" transform="rotate(-40 9.8 16.5)" fill="#8fbcff"/>' +
+        '<path d="M11 25V11.5a6.5 6.5 0 0 1 13 0V25z" fill="#8fbcff"/>' +
+        '<rect x="9.5" y="24" width="16" height="5.5" rx="2" fill="#fff"/></g></svg>'},
+    shovel: {reach: 40, above: 22, below: 12, skim: false, hot: [5, 27],
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">' +
+        '<g stroke-linecap="round"><path d="M27 3 16 15M24.5 1.5l5 5" stroke="#0b1430" stroke-width="4.8"/>' +
+        '<path d="M27 3 16 15M24.5 1.5l5 5" stroke="#c58a4a" stroke-width="2.6"/></g>' +
+        `<path d="M14.2 12.6l5.2 5.2-6.8 9.6c-1.4 2-4 2.2-5.6.6l-2.9-2.9c-1.6-1.6-1.4-4.2.6-5.6z" fill="#dfe8f6" ${ink}/></svg>`},
+  };
+  let tool = TOOLS.hand;
+  const bar = document.querySelector('.tools');
+  const pick = name => {
+    tool = TOOLS[name];
+    for (const b of bar.querySelectorAll('button'))
+      b.setAttribute('aria-pressed', String(b.dataset.tool === name));
+    document.documentElement.style.cursor =
+      `url("data:image/svg+xml,${encodeURIComponent(tool.svg)}") ${tool.hot[0]} ${tool.hot[1]}, auto`;
+  };
+  for (const b of bar.querySelectorAll('button')) {
+    b.querySelector('.ico').innerHTML = TOOLS[b.dataset.tool].svg;
+    b.addEventListener('click', () => pick(b.dataset.tool));
+  }
+  bar.hidden = false;
+  pick('hand');
   const flake = top => {
     const r = 0.8 + Math.random() ** 2 * 2.2;
     return {x: Math.random() * W, y: top ? -10 - Math.random() * 60 : Math.random() * H, r,
@@ -322,25 +386,31 @@ for (const box of document.querySelectorAll('.code')) {
   }, {passive: true});
   document.documentElement.addEventListener('mouseleave', () => (mx = my = -1e4));
 
-  // Sweeping sideways along a pile pushes its snow into a heap ahead of the pointer;
-  // what goes past the end falls off.
-  const shovel = (p, x0, x1) => {
+  // Sweeping sideways from x0 to x1 pushes the snow within the tool's reach, above keep px,
+  // into a heap ahead of the pointer; what goes past the end waits to fall off in clumps.
+  const shovel = (p, x0, x1, keep) => {
     const n = p.cols.length, dir = Math.sign(x1 - x0);
-    const a = Math.floor(x0 / COL), b = Math.floor(x1 / COL);
+    const a = Math.floor((Math.min(x0, x1) - tool.reach) / COL), b = Math.floor((Math.max(x0, x1) + tool.reach) / COL);
     let carry = 0;
-    for (let i = Math.max(0, Math.min(a, b)); i <= Math.min(n - 1, Math.max(a, b)); i++) {
-      carry += p.cols[i];
-      p.cols[i] = 0;
+    for (let i = Math.max(0, a); i <= Math.min(n - 1, b); i++) {
+      const h = Math.max(0, p.cols[i] - keep);
+      p.cols[i] -= h;
+      carry += h;
     }
-    for (let j = b + dir; carry > 0.05 && j >= 0 && j < n; j += dir) {
+    for (let j = dir > 0 ? b + 1 : a - 1; carry > 0.05 && j >= 0 && j < n; j += dir) {
       const put = Math.min(carry, Math.max(0, room(j, n) - p.cols[j]));
       p.cols[j] += put;
       carry -= put;
     }
-    for (; carry > 0.3; carry -= 1.5) {
-      grains.push({x: dir > 0 ? p.r.right - 2 : p.r.left + 2, y: p.r.top - 6 - Math.random() * 6,
-          vx: dir * (40 + Math.random() * 80), vy: -40 - Math.random() * 60, r: 1 + Math.random() * 1.4});
-    }
+    p.spill += carry;
+    p.dir = dir;
+  };
+  // where a falling thing at x crosses the snow on p, or null
+  const surface = (p, x) => {
+    if (x < p.r.left || x >= p.r.right || p.r.bottom < 0 || p.r.top > H)
+      return null;
+    const i = Math.floor((x - p.r.left) / COL);
+    return [i, p.r.top - p.cols[i] + corner(x - p.r.left, p.r.width)];
   };
 
   let last = performance.now(), t = 0;
@@ -362,14 +432,27 @@ for (const box of document.querySelectorAll('.code')) {
     // a real sweep, not the pointer entering the window
     if (ox !== null && mx !== ox && Math.abs(mx - ox) < 200) {
       for (const p of piles) {
-        const top = p.r.top;
-        if (mx >= p.r.left && mx < p.r.right && my > top - CAP - 8 && my < top + 6) {
-          shovel(p, ox - p.r.left, mx - p.r.left);
+        const hit = surface(p, mx);
+        if (!hit)
+          continue;
+        const base = hit[1] + p.cols[hit[0]];  // the element's edge under the pointer
+        if (my > hit[1] - tool.above && my < base + tool.below) {
+          shovel(p, ox - p.r.left, mx - p.r.left, tool.skim ? Math.max(0, base - my) : 0);
           break;
         }
       }
     }
     ox = mx;
+    for (const p of piles) {
+      if (p.spill < 3 || now - p.drop < 70)
+        continue;
+      const m = Math.min(p.spill, 4 + Math.random() * 6);
+      p.spill -= m;
+      p.drop = now;
+      grains.push({x: p.dir > 0 ? p.r.right - 2 - Math.random() * 8 : p.r.left + 2 + Math.random() * 8,
+        y: p.r.top - 4 - Math.random() * 6, vx: p.dir * (30 + Math.random() * 90), vy: -20 - Math.random() * 70,
+        m, r: 1.3 + 0.75 * Math.sqrt(m), from: p});
+    }
 
     const wind = 10 + 14 * Math.sin(t * 0.15);
     for (const f of flakes) {
@@ -382,14 +465,10 @@ for (const box of document.querySelectorAll('.code')) {
       f.y += f.v * dt;
       let landed = false;
       for (const p of piles) {
-        const r = p.r;
-        if (f.x < r.left || f.x >= r.right || r.bottom < 0 || r.top > H)
-          continue;
-        const i = Math.floor((f.x - r.left) / COL);
-        const surf = r.top - p.cols[i] + corner(f.x - r.left, r.width);
+        const hit = surface(p, f.x);
         // the rest fall on, behind the element
-        if (y0 <= surf && f.y > surf && Math.random() < 0.55) {
-          p.cols[i] = Math.min(Math.min(MAXH, room(i, p.cols.length)), p.cols[i] + f.r * 0.7);
+        if (hit && y0 <= hit[1] && f.y > hit[1] && Math.random() < 0.55) {
+          p.cols[hit[0]] = Math.min(MAXH, room(hit[0], p.cols.length), p.cols[hit[0]] + f.r * 0.7);
           landed = true;
           break;
         }
@@ -399,12 +478,24 @@ for (const box of document.querySelectorAll('.code')) {
       if (f.x < -20) f.x += W + 40;
       else if (f.x > W + 20) f.x -= W + 40;
     }
+    // a clump lands whole on the first pile below it, spread over three columns
     for (let k = grains.length - 1; k >= 0; k--) {
-      const g = grains[k];
+      const g = grains[k], y0 = g.y;
       g.vy += 700 * dt;
       g.x += g.vx * dt;
       g.y += g.vy * dt;
-      if (g.y > H + 10)
+      let landed = false;
+      for (const p of piles) {
+        const hit = p === g.from ? null : surface(p, g.x);
+        if (hit && y0 <= hit[1] && g.y > hit[1]) {
+          const n = p.cols.length;
+          for (let j = Math.max(0, hit[0] - 1); j <= Math.min(n - 1, hit[0] + 1); j++)
+            p.cols[j] = Math.min(MAXH, room(j, n), p.cols[j] + g.m * (j === hit[0] ? 0.5 : 0.25));
+          landed = true;
+          break;
+        }
+      }
+      if (landed || g.y > H + 10)
         grains.splice(k, 1);
     }
     // snow slumps: a column far above its neighbours slides down onto them
