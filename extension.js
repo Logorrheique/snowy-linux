@@ -227,11 +227,11 @@ export default class SnowyExtension extends Extension {
 
         // The snowmen live on the wallpaper, behind every window.
         this._ground = Main.layoutManager._backgroundGroup;
-        // One drift along the bottom of the work area, so on top of a bottom dock: above the
-        // windows, under the dock, the top bar and the overview.
+        // One drift along the bottom of the work area, so on top of a bottom dock. It lies on the
+        // wallpaper too: a window reaching the dock hides it instead of being covered by it.
         this._floor = new Pile(this._cfg.bottom);
         this._floor.dust(10);
-        Main.layoutManager.uiGroup.insert_child_above(this._floor.actor, this._layer);
+        this._ground.add_child(this._floor.actor);
         this._floorSurf = {pile: this._floor, x: 0, y: 0, w: 0, h: 1e5, roof: false};
         this._roof = 0;
 
@@ -414,15 +414,15 @@ export default class SnowyExtension extends Extension {
         Object.assign(this._floorSurf, {x: wa.x, y: bottom, w: wa.width});
         this._floor.setWidth(wa.width);
         this._floor.actor.set_position(wa.x, bottom - this._floor.base);
+        // a monitor change rebuilds the wallpaper actors on top of ours; the drift stays in front
         if (this._snowmen) {
             this._snowmen.place(wa.x + 24, bottom);
-            // a monitor change rebuilds the wallpaper actors on top of ours
             this._ground.set_child_above_sibling(this._snowmen.actor, null);
         }
+        this._ground.set_child_above_sibling(this._floor.actor, null);
     }
 
     _update() {
-        // the bottom drift sits over the windows: keep it out of the overview and fullscreen
         const shown = !Main.overview.visible && !Main.layoutManager.primaryMonitor?.inFullscreen;
         const run = shown && this._cfg.snowing && St.Settings.get().enable_animations;
         this._floor.actor.visible = shown;
