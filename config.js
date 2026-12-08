@@ -4,10 +4,14 @@ import GLib from 'gi://GLib';
 
 export const GROUP = 'snowy';
 export const LEVELS = ['light', 'steady', 'flurry'];
+export const TOOLS = ['hand', 'shovel'];
+// Keys that only take one of a few words.
+const CHOICES = {intensity: LEVELS, tool: TOOLS};
 // Bounds for every number, so a typo cannot stall the shell with a million flakes.
 export const LIMITS = {
     light: [0, 1000], steady: [0, 1000], flurry: [0, 1000], wind: [-1, 1], fps: [5, 120],
     window: [0, 60], corner: [0, 40], bottom: [0, 80], shake: [0, 1e5], loose: [0, 1000], pointer: [0, 400],
+    hand: [0, 100], shovel: [0, 200],
 };
 
 export function load(path) {
@@ -33,7 +37,7 @@ export function parse(defaults, kf) {
         try {
             v = value(kf.get_value(GROUP, k));
         } catch {}
-        if (typeof v !== typeof d || (k === 'intensity' && !LEVELS.includes(v)))
+        if (typeof v !== typeof d || (CHOICES[k] && !CHOICES[k].includes(v)))
             v = d;
         if (LIMITS[k])
             v = Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], v));

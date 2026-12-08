@@ -23,8 +23,9 @@ check(Object.keys(LIMITS).every(k => typeof d[k] === 'number'), 'every bounded k
 const c = parse(defaults, user(`[${GROUP}]\nwind=-0.4\nsnowmen=false\nintensity=flurry\nfps=  60 \n`));
 check(c.wind === -0.4 && c.snowmen === false && c.intensity === 'flurry' && c.fps === 60, 'user values override');
 check(c.bottom === d.bottom, 'keys the user left out keep their default');
+check(d.tool === 'hand' && parse(defaults, user(`[${GROUP}]\ntool=shovel\n`)).tool === 'shovel', 'the tool is hand unless set to shovel');
 
-const bad = parse(defaults, user(`[${GROUP}]\nwind=lots\nsnowing=yes\nintensity=blizzard\nlight=4500000\nfps=-3\n`));
-check(bad.wind === d.wind && bad.snowing === d.snowing && bad.intensity === d.intensity,
+const bad = parse(defaults, user(`[${GROUP}]\nwind=lots\nsnowing=yes\nintensity=blizzard\ntool=spoon\nlight=4500000\nfps=-3\n`));
+check(bad.wind === d.wind && bad.snowing === d.snowing && bad.intensity === d.intensity && bad.tool === d.tool,
     'values of the wrong kind fall back to the default');
 check(bad.light === 1000 && bad.fps === 5, 'numbers are clamped to their bounds');

@@ -1,4 +1,5 @@
-// Three snowmen on a little hill, having a snowball fight.
+// Three snowmen on a little hill, having a snowball fight. The hill itself is drawn by the
+// bottom drift (see hill), so the snow that falls there piles up around the snowmen.
 // Each one is drawn once per pose with cairo; motion is only actor transforms.
 import St from 'gi://St';
 import Cairo from 'cairo';
@@ -20,6 +21,9 @@ const ARMS = {
 };
 
 const moundH = x => (4 + 14 * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, x / W))), 0.8)) * K;
+// The hill under the snowmen, x px from their left edge, as a bump under the bottom drift:
+// the drift's own snow brings it up to the height the snowmen stand on.
+export const hill = x => x <= 0 || x >= W ? 0 : moundH(x) - 4 * K;
 const ease = p => 1 - (1 - p) * (1 - p);
 
 function ball(cr, x, y, r) {
@@ -219,22 +223,6 @@ class Snowman {
 export class Snowmen {
     constructor(parent) {
         this.actor = new St.Widget({width: W, height: H});
-        const mh = 24 * K;
-        const mound = new St.DrawingArea({width: W, height: mh, y: H - mh});
-        mound.connect('repaint', a => {
-            const cr = a.get_context();
-            cr.moveTo(0, mh);
-            for (let x = 0; x <= W; x += 4)
-                cr.lineTo(x, mh - moundH(x));
-            cr.lineTo(W, mh);
-            const g = new Cairo.LinearGradient(0, 4 * K, 0, mh);
-            g.addColorStopRGB(0, 1, 1, 1);
-            g.addColorStopRGB(1, 0.83, 0.88, 0.96);
-            cr.setSource(g);
-            cr.fill();
-            cr.$dispose();
-        });
-        this.actor.add_child(mound);
 
         this.men = [
             new Snowman(LOOKS.tall, 52 * K, 1),

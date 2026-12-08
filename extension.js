@@ -17,7 +17,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import * as Config from './config.js';
 import {COL, deposit, heightAt, outline, resample, settle, shovel} from './snowmath.js';
-import {Snowmen} from './snowmen.js';
+import {Snowmen, hill} from './snowmen.js';
 
 // Every tunable lives in ~/.config/snowy.conf (see snowy.conf for what each one does).
 const TYPES = new Set([Meta.WindowType.NORMAL, Meta.WindowType.DIALOG,
@@ -34,8 +34,23 @@ class Pile {
         this.cols = new Float32Array(1);
         this.dirty = false;
         this.spill = [0, 0];
+        this.ground = null;
         this.actor = new St.DrawingArea({height: this.base + radius + 4});
         this.actor.connect('repaint', a => this._paint(a));
+    }
+
+    // A fixed bump per column under the snow, like the snowmen's hill: drawn as snow, and
+    // snow lands on it, but it is never shovelled away. Set it after setWidth.
+    setGround(g) {
+        this.ground = g;
+        this.base = this.cap + (g ? Math.max(...g) : 0) + 2;
+        this.actor.height = this.base + this.radius + 4;
+        this.dirty = true;
+    }
+
+    // What the snow rests on, x px from the left: 0 but on the ground bump.
+    floorAt(x) {
+        return this.ground ? heightAt(this.ground, x) : 0;
     }
 
     setWidth(w) {
@@ -66,6 +81,11 @@ class Pile {
         if (!this.dirty)
             return;
         const [l, r] = settle(this.cols, this.maxH, this.cap);
+        // on a ground bump the snow only fills in around it, so the snowmen stay above it
+        for (let i = 0; this.ground && i < this.cols.length; i++) {
+            if (this.ground[i] > 0)
+                this.cols[i] = Math.min(this.cols[i], Math.max(4, this.maxH - this.ground[i]));
+        }
         this.spill[0] += l;
         this.spill[1] += r;
         this.dirty = false;
@@ -89,8 +109,9 @@ class Pile {
     _paint(area) {
         const cr = area.get_context();
         const [w] = area.get_surface_size();
-        if (this.cols.some(h => h > 0.2)) {
-            const pts = outline(this.cols, w, this.maxH, this.radius, this.cap);
+        const cols = this.ground ? this.cols.map((h, i) => h + (this.ground[i] ?? 0)) : this.cols;
+        if (cols.some(h => h > 0.2)) {
+            const pts = outline(cols, w, this.maxH, this.radius, this.base - 2);
             // a soft contact shadow so the snow reads on light headerbars too
             for (const [dy, a] of [[2.5, 0.08], [1.2, 0.16]]) {
                 this._trace(cr, pts, dy);
@@ -251,6 +272,7 @@ export default class SnowyExtension extends Extension {
         this._connect(Main.overview, 'hidden', () => this._update());
 
         this._apply('intensity');
+        this._apply('tool');
         this._apply('snowmen');
         this._apply('wind');
         this._layoutGround();
@@ -330,13 +352,18 @@ export default class SnowyExtension extends Extension {
         menu.addMenuItem(this._snowItem);
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
-        this._levels = {};
-        for (const [key, label] of [['light', 'Light'], ['steady', 'Steady'], ['flurry', 'Flurry']]) {
-            const item = new PopupMenu.PopupMenuItem(label);
-            item.connect('activate', () => this._set('intensity', key));
-            menu.addMenuItem(item);
-            this._levels[key] = item;
-        }
+        // one checked item per group, written to the key's setting
+        this._radios = {};
+        const radio = (key, choices) => {
+            this._radios[key] = {};
+            for (const [value, label] of choices) {
+                const item = new PopupMenu.PopupMenuItem(label);
+                item.connect('activate', () => this._set(key, value));
+                menu.addMenuItem(item);
+                this._radios[key][value] = item;
+            }
+        };
+        radio('intensity', [['light', 'Light'], ['steady', 'Steady'], ['flurry', 'Flurry']]);
 
         const wind = new PopupMenu.PopupBaseMenuItem({activate: false});
         wind.add_child(new St.Label({text: 'Wind', y_align: Clutter.ActorAlign.CENTER}));
@@ -346,6 +373,9 @@ export default class SnowyExtension extends Extension {
         this._wind.connect('notify::value', () => this._set('wind', Math.round(this._wind.value * 200 - 100) / 100));
         wind.add_child(this._wind);
         menu.addMenuItem(wind);
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+
+        radio('tool', [['hand', 'Clear by hand'], ['shovel', 'Clear with a shovel']]);
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         this._menItem = new PopupMenu.PopupSwitchMenuItem('Snowmen', c.snowmen);
@@ -363,9 +393,9 @@ export default class SnowyExtension extends Extension {
 
     _apply(key) {
         const c = this._cfg;
+        for (const [v, item] of Object.entries(this._radios[key] ?? {}))
+            item.setOrnament(v === c[key] ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
         if (key === 'intensity') {
-            for (const [k, item] of Object.entries(this._levels))
-                item.setOrnament(k === c.intensity ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
             this._makeFlakes(c[c.intensity]);
         } else if (key === 'snowmen') {
             this._menItem.setToggleState(c.snowmen);
@@ -413,10 +443,14 @@ export default class SnowyExtension extends Extension {
         this._layer.set_size(global.stage.width, global.stage.height);
         Object.assign(this._floorSurf, {x: wa.x, y: bottom, w: wa.width});
         this._floor.setWidth(wa.width);
+        // the snowmen's hill is part of the drift, so the snow that falls there buries their feet
+        const menX = 24;
+        this._floor.setGround(this._snowmen
+            ? Float32Array.from(this._floor.cols, (_, i) => hill((i + 0.5) * COL - menX)) : null);
         this._floor.actor.set_position(wa.x, bottom - this._floor.base);
         // a monitor change rebuilds the wallpaper actors on top of ours; the drift stays in front
         if (this._snowmen) {
-            this._snowmen.place(wa.x + 24, bottom);
+            this._snowmen.place(wa.x + menX, bottom);
             this._ground.set_child_above_sibling(this._snowmen.actor, null);
         }
         this._ground.set_child_above_sibling(this._floor.actor, null);
@@ -501,7 +535,7 @@ export default class SnowyExtension extends Extension {
         for (const s of surf) {
             if (s === from || x < s.x || x >= s.x + s.w)
                 continue;
-            const top = s.y - heightAt(s.pile.cols, x - s.x);
+            const top = s.y - s.pile.floorAt(x - s.x) - heightAt(s.pile.cols, x - s.x);
             if (y1 < top)
                 continue;
             if (y1 > s.y + s.h)
@@ -517,44 +551,63 @@ export default class SnowyExtension extends Extension {
         const f = this._loose.find(l => !l.on);
         if (!f)
             return false;
-        Object.assign(f, {on: true, x, y, vx, vy, mass, from});
+        Object.assign(f, {on: true, x, y, vx, vy, mass, from, size: Math.min(26, 4 + 3.5 * Math.sqrt(mass))});
         return true;
     }
 
-    // Turns a share of a pile into falling grains (shaken or closed).
+    // Snow falling off the end of a pile comes down in clumps, not in single grains.
+    _clumps(x, y, mass, dir, from) {
+        for (let m = mass; m > 0.3;) {
+            const k = Math.min(m, 10 + Math.random() * 12);
+            this._spawn(x - dir * Math.random() * 14, y - Math.random() * 8,
+                dir * (20 + Math.random() * 90), -10 - Math.random() * 80, k, from);
+            m -= k;
+        }
+    }
+
+    // Turns a share of a pile into falling clumps (shaken or closed), each gathered from a
+    // few neighbouring columns.
     _knock(s, frac) {
         const c = s.pile.cols;
+        let m = 0, i0 = 0;
         for (let i = 0; i < c.length; i++) {
             const h = c[i] * frac;
-            if (h < 0.3)
-                continue;
-            // with every grain already in flight, the snow still goes, unseen
-            this._spawn(s.x + (i + 0.5) * COL, s.y - c[i] + h - 3,
-                (Math.random() - 0.5) * 70, -40 - Math.random() * 60, h, s);
-            c[i] -= h;
+            if (h >= 0.3) {
+                c[i] -= h;
+                m += h;
+            }
+            if (m > 0 && (m >= 10 || i - i0 >= 5 || i === c.length - 1)) {
+                // with every grain already in flight, the snow still goes, unseen
+                this._spawn(s.x + (i0 + i + 1) / 2 * COL, s.y - c[i] - 3,
+                    (Math.random() - 0.5) * 70, -40 - Math.random() * 60, m, s);
+                m = 0;
+            }
+            if (m === 0)
+                i0 = i + 1;
         }
         s.pile.dirty = true;
     }
 
-    // The pointer is a shovel: moved sideways through a drift from ox to px, it pushes the
-    // snow above its tip into a heap ahead of it, and what goes past the end falls off.
+    // The pointer clears snow by hand or with a shovel. Moved sideways through a drift from
+    // ox to px, it pushes the snow within its reach into a heap ahead of it, and what goes
+    // past the end falls off. The hand leaves the snow below its tip, the shovel scrapes it all.
     _shovel(surf, ox, px, py) {
         if (px === ox)
             return;
+        const big = this._cfg.tool === 'shovel', reach = this._cfg[this._cfg.tool];
         for (const s of surf) {
             if (px < s.x || px >= s.x + s.w)
                 continue;
-            if (py < s.y - heightAt(s.pile.cols, px - s.x) - 8)
+            const p = s.pile, y = s.y - p.floorAt(px - s.x);  // what the snow rests on, under the pointer
+            if (py < y - heightAt(p.cols, px - s.x) - (big ? 20 : 8))
                 continue;
-            if (py <= s.y + 5 && !s.roof) {
-                const i0 = Math.floor((ox - s.x) / COL), i1 = Math.floor((px - s.x) / COL), dir = Math.sign(px - ox);
-                const p = s.pile;
-                const off = shovel(p.cols, Math.min(i0, i1), Math.max(i0, i1), dir, Math.max(0, s.y - py), p.maxH, p.cap);
+            if (py <= y + 5 && !s.roof) {
+                const a = Math.floor((Math.min(ox, px) - reach - s.x) / COL);
+                const b = Math.floor((Math.max(ox, px) + reach - s.x) / COL);
+                const dir = Math.sign(px - ox);
+                const off = shovel(p.cols, a, b, dir, big ? 0 : Math.max(0, y - py), p.maxH, p.cap);
                 p.dirty = true;
-                for (let m = off; m > 0.3; m -= 3) {
-                    this._spawn(dir > 0 ? s.x + s.w - 2 : s.x + 2, s.y - 4 - Math.random() * 8,
-                        dir * (40 + Math.random() * 60), -30 - Math.random() * 50, Math.min(m, 3), s);
-                }
+                p.spill[dir > 0 ? 1 : 0] += off;  // falls off in the next clumps
             }
             return;
         }
@@ -585,11 +638,12 @@ export default class SnowyExtension extends Extension {
             for (const s of surf) {
                 s.pile.flush();
                 for (const side of [0, 1]) {
-                    if (s.pile.spill[side] < 1.5)
+                    // gathered until there is enough for a clump
+                    if (s.pile.spill[side] < 6)
                         continue;
                     const pos = side ? s.x + s.w - 2 : s.x + 2;
                     if (s !== this._floorSurf)
-                        this._spawn(pos, s.y - 4, side ? 30 : -30, -20, s.pile.spill[side], s);
+                        this._clumps(pos, s.y - 4, s.pile.spill[side], side ? 1 : -1, s);
                     s.pile.spill[side] = 0;
                 }
             }
