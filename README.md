@@ -16,7 +16,7 @@ This extension is inspired by [**Snowy for Mac**](https://github.com/soloiaros/s
 
 - **Snow settles on windows.** Each window collects its own little drift along its top edge. It moves, minimizes and switches workspaces with the window, and shows up in the overview too.
 - **Snow piles up along the bottom.** One continuous drift lies on top of a bottom dock (or along the bottom of the screen), behind your windows: a window that reaches the dock hides it, so a maximized terminal keeps its tmux status line in full view.
-- **Clear it by hand or with a shovel.** By hand, drag the pointer sideways through a drift: it skims the snow above its tip into a heap ahead of it. Pick the shovel in the menu and it scrapes a wide path down to the title bar. Push the heap past the end of a window and it falls off in clumps. Shake a window to knock its snow off; close it and its snow drops onto whatever is below.
+- **Clear it by hand or with a shovel.** By hand, drag the pointer sideways through a drift: it skims the snow above its tip into a heap ahead of it. Pick the shovel in the menu and it scrapes a wide path down to the title bar. Push the heap past the end of a window and it falls off in bits of every size: small ones ride the wind, big chunks burst where they land. Shake a window to knock its snow off; close it and its snow drops onto whatever is below.
 - **Snowmen.** On the wallpaper, behind your windows, three snowmen stand in the drift along the dock and throw snowballs at each other, dodge, get hit and fall over. Their hill is part of the drift: the snow that falls their way piles up around them.
 - **The snowflake in the top bar** turns the snow on or off and offers **Light**, **Steady** or **Flurry**, a **Wind** slider, **Clear by hand** or **Clear with a shovel**, the **Snowmen** switch and **Clear snow**.
 - **Everything else is in one file**, `~/.config/snowy.conf`: how many flakes, how deep the drifts get, the frame rate, the pointer's reach. Save it and the snow restarts with the new values.
@@ -116,7 +116,7 @@ The snowy mountains from the website, ready for your desktop: a dark sky where e
 ## How it works
 
 - `extension.js`: the top-bar menu, the falling flakes and the drifts. Each window's drift is a child of the window's own actor, so it stacks, moves and animates with it at no extra cost.
-- `snowmath.js`: the drift profiles, with no GNOME imports. Run `gjs -m tests/snowmath.test.js` to check it.
+- `snowmath.js`: the drift profiles, with no GNOME imports. The website runs a copy of it, `docs/snowmath.js`, so its snow behaves the same. Run `gjs -m tests/snowmath.test.js` to check it, and that the copy matches.
 - `config.js` and `snowy.conf`: the settings file, its defaults and its bounds. Run `gjs -m tests/config.test.js` to check it.
 - `snowmen.js`: the snowmen. Each one is drawn once per pose with cairo and moves only through actor transforms. Their hill is drawn by the bottom drift, as a bump under its snow.
 - `docs/`: the website at [snowy-linux.vercel.app](https://snowy-linux.vercel.app), with its video, images and wallpaper. Vercel publishes it on every push to `dev`.

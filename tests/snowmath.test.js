@@ -1,4 +1,5 @@
 // Run: gjs -m tests/snowmath.test.js
+import GLib from 'gi://GLib';
 import {COL, limit, deposit, settle, shovel, take, resample, heightAt, outline} from '../snowmath.js';
 
 const sum = a => a.reduce((s, v) => s + v, 0);
@@ -64,3 +65,7 @@ shovel(small, 10, 12, 1, 0, MAX, 2 * MAX);
 shovel(big, 10, 22, 1, 0, MAX, 2 * MAX);
 check(Math.max(...big) > Math.max(...small) + 4, 'a bigger push makes a bigger heap');
 check(big.slice(23).every((h, i, a) => i === 0 || a[i - 1] - h <= 2.01), 'ahead of the blade the heap slopes down, never steeper than the angle of repose');
+
+const here = GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]);
+const read = rel => new TextDecoder().decode(GLib.file_get_contents(GLib.build_filenamev([here, rel]))[1]);
+check(read('../docs/snowmath.js') === read('../snowmath.js'), 'the website runs the same snow maths: docs/snowmath.js is a copy of snowmath.js');
