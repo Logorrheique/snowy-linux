@@ -27,6 +27,12 @@ This extension is inspired by [**Snowy for Mac**](https://github.com/soloiaros/s
 
 *Fifteen seconds of snow: by hand, the pointer pushes the editor's snow off its title bar, and it falls in clumps onto the snowmen's hill; then the shovel, picked in the menu, scrapes the terminal clean. [Play the video](https://snowy-linux.vercel.app/demo.mp4), or see it on [the website](https://snowy-linux.vercel.app), where you can clear snow right on the page.*
 
+<a href="https://snowy-linux.vercel.app/reel.mp4"><img src="docs/reel-play.jpg" align="right" width="240" alt="A phone filming a GNOME desktop in front of snowy mountains, with the caption: It's snowing on my Linux desktop, and a play button: watch the 14-second reel"></a>
+
+*The same snow on a real screen, filmed with a phone: drag a window and its snow falls off, the snowmen fight on the dock, and the snowflake menu picks the storm, the wind, and the hand or the shovel. [Play the reel](https://snowy-linux.vercel.app/reel.mp4) (14 seconds, no sound).*
+
+<br clear="right">
+
 ![The pointer, by hand, pushing the top of the snow on a text editor's title bar into a heap ahead of it, leaving a thin layer behind](docs/titlebar.png)
 
 *By hand: the pointer skims the snow above its tip into a heap and leaves a thin layer behind. The shovel takes it all, over a wider path.*
