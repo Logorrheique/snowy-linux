@@ -83,7 +83,8 @@
   .split.rev { grid-template-columns: 1fr 1.15fr; }
   .split figure { margin: 0; }
   .shot { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #000; }
-  .shot img { display: block; width: 100%; height: auto; }
+  .shot img, .shot video { display: block; width: 100%; height: auto; }
+  .reel { width: min(340px, 100%); justify-self: center; }
   figcaption { color: var(--faint); font-size: 14px; margin-top: 10px; }
   .split ul { padding-left: 20px; color: var(--muted); }
   .split li { margin: 6px 0; }
@@ -187,6 +188,17 @@
         <p>One actor draws every flake, at about 30 frames a second. Snow stops in fullscreen, in the overview, and with Reduce Animation on.</p>
       </article>
     </div>
+  </section>
+
+  <section class="wrap split rev" aria-labelledby="real">
+    <div>
+      <h2 id="real">On a real screen</h2>
+      <p class="lead">Filmed with a phone in front of a GNOME desktop. Drag a window and its snow falls off, the snowmen fight on the dock, and the snowflake in the top bar picks the storm, the wind, and the hand or the shovel.</p>
+    </div>
+    <figure class="reel">
+      <div class="shot" data-snow><video src="reel.mp4" poster="reel.jpg" width="720" height="1280" autoplay muted loop playsinline
+        aria-label="A phone films a GNOME desktop in front of snowy mountains: a dragged terminal sheds its snow, three snowmen throw snowballs on the dock, and the snowflake menu shows Light, Steady, Flurry, the Wind slider, Clear by hand, Clear with a shovel and the Snowmen switch"></video></div>
+    </figure>
   </section>
 
   <section class="wrap split" aria-labelledby="behind">
